@@ -47,6 +47,28 @@ jobs:
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
           echo "Found project: $DIR"
 
+      - name: Route Android start pages to the hosted LernOS web app
+        working-directory: ${{ steps.android.outputs.dir }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          candidates = list(Path(".").glob("app/build.gradle"))
+          if not candidates:
+              raise SystemExit("app/build.gradle not found; cannot repair Android start URL.")
+
+          path = candidates[0]
+          source = path.read_text(encoding="utf-8")
+          old = "https://appassets.lernos.local/"
+          if old not in source:
+              raise SystemExit("Expected local WebView host not found; refusing to guess the start configuration.")
+
+          updated = source.replace(old, "${resolvedBaseUrl}/")
+          path.write_text(updated, encoding="utf-8")
+          print(f"Updated Android START_URL values in {path} to use the configured hosted LernOS URL.")
+          PY
+
       - name: Prepare debug build without release keystore
         working-directory: ${{ steps.android.outputs.dir }}
         shell: bash

@@ -6,7 +6,7 @@
 - Keine fest eingebauten Release-Passwörter und kein Debug-Signing-Fallback.
 - APK-Signaturen werden im Workflow mit `apksigner verify` geprüft.
 - `start` führt TypeScript über `tsx` aus.
-- `.gitignore` schließt Build-Ausgaben, lokale Laufzeitdaten und Signaturmaterial aus.
+- `.gitignore` schließt Build-Ausgaben, Abhängigkeiten, lokale Laufzeitdaten und Signaturmaterial aus.
 - Netlify-Buildbefehl installiert Abhängigkeiten explizit mit Bun aus `bun.lock`.
 
 ## Vor echtem Release erforderlich
@@ -19,4 +19,4 @@ GitHub Actions Secrets:
 Es muss der bereits verwendete Produktions-Keystore sein, damit installierte Apps Updates akzeptieren.
 
 ## Nicht als erledigt behaupten
-Es wurde kein GitHub-Push und kein Netlify-Deployment durchgeführt. Ein vollständiger Build wurde in dieser Umgebung nicht ausgeführt.
+Der GitHub-Push wurde durchgeführt. Ein Netlify-Deployment wurde nicht durchgeführt. Der lokale Produktions-Build kann wegen fehlender Frontend-Quellen unter `src/main.tsx` nicht abgeschlossen werden.

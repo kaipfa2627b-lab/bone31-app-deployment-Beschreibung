@@ -30,4 +30,4 @@ Folgende GitHub Actions Secrets müssen im Repository hinterlegt werden:
 Die APK-Signaturen werden im Workflow mit `apksigner verify` geprüft. Ohne vollständige Secrets bricht der Release-Build absichtlich ab.
 
 ## Wichtiger Status
-Dieses Quellpaket wurde lokal vorbereitet. Ein GitHub-Push, ein erfolgreicher Cloud-Build und ein Netlify-Deployment sind damit noch nicht erfolgt.
+Dieses Quellpaket wurde auf GitHub gepusht. Ein erfolgreicher Cloud-Build und ein Netlify-Deployment sind damit noch nicht bestätigt.

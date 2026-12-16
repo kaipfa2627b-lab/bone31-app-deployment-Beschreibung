@@ -52,7 +52,7 @@ jobs:
           echo "Found project: $DIR"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.6"
 

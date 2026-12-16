@@ -1,4 +1,3 @@
-
 name: LernOS Android Build
 
 on:
@@ -29,8 +28,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-
-
       - name: Find Gradle project
         id: android
         shell: bash
@@ -50,6 +47,44 @@ jobs:
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
           echo "Found project: $DIR"
 
+      - name: Prepare debug build without release keystore
+        working-directory: ${{ steps.android.outputs.dir }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          candidates = list(Path(".").glob("app/build.gradle"))
+          if not candidates:
+              raise SystemExit("app/build.gradle not found")
+
+          path = candidates[0]
+          source = path.read_text(encoding="utf-8")
+
+          # Only remove the configuration-time guard that blocks every build,
+          # including assembleDebug, when no production keystore exists.
+          pattern = re.compile(
+              r'(?m)^[ \t]*if\s*\(\s*!hasReleaseKeystore\s*\)\s*\{\s*'
+              r'throw new GradleException\([\s\S]*?\)\s*'
+              r'\}[ \t]*\r?\n'
+          )
+          updated, count = pattern.subn(
+              '            // Debug builds do not require a production release keystore.\n',
+              source,
+              count=1
+          )
+
+          if count != 1:
+              if "Release keystore not found" in source:
+                  raise SystemExit("Found release guard, but could not safely patch its block.")
+              print("No blocking release-keystore guard found; continuing.")
+          else:
+              path.write_text(updated, encoding="utf-8")
+              print(f"Patched {path} for debug build.")
+
+          PY
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -58,6 +93,12 @@ jobs:
       - name: Build APK
         working-directory: ${{ steps.android.outputs.dir }}
         run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK exists
+        shell: bash
+        run: |
+          find extracted -type f -path "*/build/outputs/apk/*" -name "*.apk" -print
+          test -n "$(find extracted -type f -path '*/build/outputs/apk/*' -name '*.apk' -print -quit)"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

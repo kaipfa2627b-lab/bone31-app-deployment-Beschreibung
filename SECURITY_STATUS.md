@@ -90,3 +90,12 @@ The build patch now:
 The Android notification listener currently forwards notification events into the WebView, where the workspace merges them into local selected chats. The server bridge endpoint remains protected for any client that uses it. The static Netlify WhatsApp QR endpoints continue to report that persistent QR sessions require the separate Express live server; no working QR session or end-to-end WhatsApp device flow is claimed.
 
 The changes still require the new GitHub Actions run to pass and the updated Netlify function to be deployed and tested. Until then, this is a source/build-level mitigation, not proof of live production behavior.
+
+
+### CI verification for WhatsApp API hardening
+
+GitHub Actions run `50129533056` for commit `7dd50670845c1677254ed197ce98aff9b761e625` completed the authenticated live-sync patch, Firebase project-audience check, release archive feature checks, and hosted web production build successfully. The Android debug APK and native Wear OS APK build, verification, and artifact-upload steps also completed successfully. Artifacts were published as `LernOS-debug-APK` (ID `17151701341`) and `LernOS-WearOS-native` (ID `17151832750`).
+
+The diagnostics artifact confirms the generated Netlify API rejects unauthenticated WhatsApp message reads and stores WhatsApp message lists under a verified-UID-prefixed key. It also confirms the web client sends the Firebase bearer token when requesting incoming messages.
+
+This validates the CI build output only. The Netlify deployment, actual signed-in WhatsApp message exchange, unauthenticated 401 response, cross-account isolation, and physical Android / Wear OS behavior have not been tested against the live service.

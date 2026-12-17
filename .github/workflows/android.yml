@@ -54,7 +54,7 @@ jobs:
           config = json.loads(Path("firebase-applet-config.json").read_text(encoding="utf-8"))
           api = Path("netlify/functions/api.mjs").read_text(encoding="utf-8")
           project_id = config.get("projectId")
-          expected = "const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '" + str(project_id) + "';"
+          expected = "const FIREBASE_PROJECT_ID = '" + str(project_id) + "';"
           if not project_id or expected not in api:
               raise SystemExit("Firebase ID-token audience does not match firebase-applet-config.json projectId.")
           if config.get("firestoreDatabaseId") == project_id:

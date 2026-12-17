@@ -136,3 +136,8 @@ Limitations remain: the live Netlify deployment and production Blobs service wer
 A further audit found that the scanner client attached Firebase ID tokens, but the API did not yet require them on scan routes. The auth patch now requires a cryptographically verified, email-verified Firebase ID token for every `/api/scan-*` endpoint, including worksheet, homework, and timetable scans. The durable-storage readiness gate remains limited to private live-sync routes; scan requests do not incorrectly depend on the Blobs health probe. CI now asserts the server-side `requiresVerifiedAccount` and `/api/scan-` guard as well as the scanner client's authenticated fetch helper.
 
 The change is in CI run 50133068910. At documentation time, the patch steps had succeeded and the web production build was still running. No live Netlify or physical-device validation is implied.
+
+
+### Scanner authentication CI confirmation (2026-12-17)
+
+GitHub Actions run [50133128194](https://github.com/kaipfa2627b-lab/bone31-app-deployment-Beschreibung/actions/runs/50133128194) completed successfully after the scanner route guard was added. The authenticated live-sync patch, web production build, Android APK build, and native Wear OS build and artifact uploads all passed. This confirms the patch is build-integrated; it does not confirm a live Netlify deployment, actual Firebase login, scanner behavior on a device, or physical watch pairing.

@@ -102,6 +102,47 @@ jobs:
           print(f"Updated Android START_URL values in {path} to use the configured hosted LernOS URL.")
           PY
 
+      - name: Fix scanner file chooser permission handling
+        working-directory: ${{ steps.android.outputs.dir }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("app/src/main/java/de/lernos/app/MainActivity.java")
+          if not path.exists():
+              raise SystemExit("MainActivity.java not found; cannot patch scanner chooser.")
+
+          source = path.read_text(encoding="utf-8")
+          old = """                boolean hasCameraPerm = ContextCompat.checkSelfPermission(
+                    MainActivity.this,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED;
+
+                if (!hasCameraPerm) {
+                    ActivityCompat.requestPermissions(
+                        MainActivity.this,
+                        new String[]{Manifest.permission.CAMERA},
+                        CAMERA_PERMISSION_REQUEST_CODE
+                    );
+                    return true;
+                }
+
+                launchFileOrCameraChooser(params);"""
+          new = """                // Opening the Android document picker does not require CAMERA permission.
+                // The optional camera capture is delegated to the installed camera app.
+                launchFileOrCameraChooser(params);"""
+
+          if old not in source:
+              if "Opening the Android document picker does not require CAMERA permission." in source:
+                  print("Scanner chooser permission fix already present.")
+              else:
+                  raise SystemExit("Expected scanner chooser block not found; refusing unsafe patch.")
+          else:
+              path.write_text(source.replace(old, new, 1), encoding="utf-8")
+              print("Removed unnecessary CAMERA permission gate from scanner file chooser.")
+          PY
+
       - name: Prepare debug build without release keystore
         working-directory: ${{ steps.android.outputs.dir }}
         shell: bash

@@ -108,3 +108,10 @@ A further inspection of the generated Netlify function found that the original s
 The new build patch `.github/scripts/patch-live-store-failclosed.py` removes the volatile fallback. Netlify Blobs read/write failures now propagate as request failures instead of being silently served from process memory. The patch is wired into both `netlify.toml` and GitHub Actions before the Firebase live-sync authorization patch. CI checks the generated durable write implementation.
 
 This section supersedes earlier descriptions of the in-memory fallback as an acceptable fallback. It does not prove that the production Netlify site has deployed the change or that its Blobs storage is currently provisioned and healthy.
+
+
+### Final CI verification of fail-closed storage patch
+
+GitHub Actions run [50130042859](https://github.com/kaipfa2627b-lab/bone31-app-deployment-Beschreibung/actions/runs/50130042859) completed successfully for commit `3d8f4a2666857f1e1250d5a5c25fe9606c4e330d`. The generated-source diagnostics were downloaded and inspected: the Netlify API contains no `memoryStore` fallback, calls Netlify Blobs directly for durable writes, retains Firebase ID-token verification, and retains UID-scoped storage and WhatsApp route protection. The web production build, Android APK variants, and native Wear OS APK all built and uploaded successfully.
+
+This remains build/source verification only. Live Netlify deployment, actual API responses, Firebase sign-in, cross-account isolation, and physical-device sync have not been verified.

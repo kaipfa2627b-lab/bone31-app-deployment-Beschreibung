@@ -1,4 +1,5 @@
 name: LernOS Android Build
+# Rebuild after correcting scanner patch newline handling
 
 on:
   push:

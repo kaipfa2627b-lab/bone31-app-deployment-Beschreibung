@@ -14,22 +14,31 @@ public class WearSyncService extends WearableListenerService {
 
     @Override
     public void onMessageReceived(MessageEvent event) {
-        if (event == null || !"/lernos/timetable".equals(event.getPath())) {
+        if (event == null) {
             super.onMessageReceived(event);
             return;
         }
 
-        String timetable = new String(event.getData(), StandardCharsets.UTF_8).trim();
-        if (timetable.length() > 48 * 1024) return;
+        String path = event.getPath();
+        String payload = new String(event.getData(), StandardCharsets.UTF_8).trim();
+        if (payload.isEmpty() || payload.length() > 48 * 1024) return;
 
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        prefs.edit()
-            .putString("schedule", timetable)
-            .putLong("schedule_synced_at", System.currentTimeMillis())
-            .apply();
+        SharedPreferences.Editor editor = prefs.edit();
+        if ("/lernos/timetable".equals(path)) {
+            editor.putString("schedule", payload)
+                .putLong("schedule_synced_at", System.currentTimeMillis())
+                .apply();
+        } else if ("/lernos/study-data".equals(path)) {
+            editor.putString("study_data", payload)
+                .putLong("study_synced_at", System.currentTimeMillis())
+                .apply();
+        } else {
+            super.onMessageReceived(event);
+            return;
+        }
 
         Intent updated = new Intent(ACTION_TIMETABLE_UPDATED);
         updated.setPackage(getPackageName());
         sendBroadcast(updated);
-    }
-}
+    }}

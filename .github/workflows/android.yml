@@ -40,6 +40,33 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/apply-wear-sync-phone.py
 
+      - name: Verify phone-to-watch sync and retry wiring
+        working-directory: extracted
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          phone = Path("android-apks/app/src/main/java/de/lernos/app/MainActivity.java").read_text(encoding="utf-8")
+          workspace = Path("src/components/os/LernOsWorkspace.tsx").read_text(encoding="utf-8")
+          wear_service = Path("../wear-os/app/src/main/java/de/lernos/wear/WearSyncService.java")
+          wear_activity = Path("../wear-os/app/src/main/java/de/lernos/wear/MainActivity.java")
+          checks = {
+              "phone bridge": "LernOsWearBridge" in phone and "sendTimetable" in phone,
+              "automatic daily timetable": "bridge.sendTimetable(displayText)" in workspace,
+              "reconnect retry": "window.setInterval(sendToday, 30_000)" in workspace,
+              "foreground retry": "visibilitychange" in workspace and "window.addEventListener('focus', sendToday)" in workspace,
+              "watch listener": wear_service.is_file() and '"/lernos/timetable"' in wear_service.read_text(encoding="utf-8"),
+              "watch sync status": wear_activity.is_file() and "schedule_synced_at" in wear_activity.read_text(encoding="utf-8"),
+              "local edit warning": wear_activity.is_file() and "schedule_locally_edited_at" in wear_activity.read_text(encoding="utf-8"),
+          }
+          failed = [name for name, ok in checks.items() if not ok]
+          for name, ok in checks.items():
+              print(("PASS " if ok else "FAIL ") + name)
+          if failed:
+              raise SystemExit("Wear sync verification failed: " + ", ".join(failed))
+          PY
+
       - name: Verify release archive feature wiring
         working-directory: extracted
         shell: bash

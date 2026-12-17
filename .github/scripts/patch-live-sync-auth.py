@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import re
 
 api = Path("netlify/functions/api.mjs")
@@ -9,15 +10,19 @@ for p in (api, workspace, supabase):
         raise SystemExit(f"Required source missing: {p}")
 
 s = api.read_text(encoding="utf-8")
+firebase_config_path = Path("firebase-applet-config.json")
+if not firebase_config_path.is_file():
+    raise SystemExit("Firebase config missing; cannot determine token audience.")
+firebase_project_id = json.loads(firebase_config_path.read_text(encoding="utf-8")).get("projectId")
+if not isinstance(firebase_project_id, str) or not firebase_project_id.strip():
+    raise SystemExit("Firebase projectId missing from firebase-applet-config.json.")
 if "async function verifyFirebaseIdToken" not in s:
     import_marker = "import { GoogleGenAI, Type } from '@google/genai';"
     if import_marker not in s:
         raise SystemExit("API import marker missing")
     s = s.replace(import_marker, import_marker + "\nimport { createVerify } from 'node:crypto';", 1)
     helper = r'''
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID ||
-  'ai-studio-remixremixremix1-09c59e1b-a06e-4c44-addc-161a09574018';
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '' + firebase_project_id + '';
 let firebaseCertCache = { certs: null, expiresAt: 0 };
 
 async function getFirebaseSigningCertificates() {

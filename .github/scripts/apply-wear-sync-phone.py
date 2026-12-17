@@ -48,6 +48,20 @@ if bridge_name not in a:
                         }
                     });
             }
+
+            @JavascriptInterface
+            public void sendStudyData(String json) {
+                if (json == null) return;
+                byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+                if (payload.length == 0 || payload.length > 48 * 1024) return;
+                Wearable.getNodeClient(MainActivity.this).getConnectedNodes()
+                    .addOnSuccessListener(nodes -> {
+                        for (com.google.android.gms.wearable.Node node : nodes) {
+                            Wearable.getMessageClient(MainActivity.this)
+                                .sendMessage(node.getId(), "/lernos/study-data", payload);
+                        }
+                    });
+            }
         }, "LernOsWearBridge");
 
 '''
@@ -102,5 +116,10 @@ if effect_marker not in w:
 
 '''
     w = w.replace(marker, marker + "\n" + effect, 1)
+if (study_effect.strip() not in w:
+    if effect_marker not in w:
+        raise SystemExit("Timetable sync effect marker missing")
+    w = w.replace(effect_marker, study_effect + effect_marker, 1)
+
 workspace.write_text(w, encoding="utf-8")
 print("Wear OS phone bridge and automatic daily timetable push are configured.")

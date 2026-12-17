@@ -82,17 +82,24 @@ async function verifyFirebaseIdToken(req) {
     s = s.replace(marker, helper + "\n" + marker, 1)
 
 gate_marker = "  // Live Pairing"
-gate = r'''  // Every private live-sync endpoint requires a verified Firebase ID token.
-  // Storage is namespaced by UID so channel names cannot cross account boundaries.
+gate = r'''  // Private sync and personal scan endpoints require a verified Firebase ID token.
+  // Live-sync storage is additionally namespaced by the verified UID.
   let liveOwnerUid = null;
-  if (routePath.startsWith('/api/live-') || routePath === '/api/whatsapp/messages' || routePath === '/api/whatsapp/bridge-incoming') {
+  const isPrivateLiveRoute =
+    routePath.startsWith('/api/live-') ||
+    routePath === '/api/whatsapp/messages' ||
+    routePath === '/api/whatsapp/bridge-incoming';
+  const requiresVerifiedAccount = isPrivateLiveRoute || routePath.startsWith('/api/scan-');
+  if (requiresVerifiedAccount) {
     const liveUser = await verifyFirebaseIdToken(req);
     if (!liveUser) {
       return jsonResponse({ ok: false, error: 'Anmeldung erforderlich oder Sitzung abgelaufen.' }, 401);
     }
-    liveOwnerUid = liveUser.uid;
-    if (!(await isPersistentStoreReady())) {
-      return jsonResponse({ ok: false, error: 'Live-Synchronisierung ist wegen nicht verfügbarem dauerhaftem Speicher vorübergehend deaktiviert.' }, 503);
+    if (isPrivateLiveRoute) {
+      liveOwnerUid = liveUser.uid;
+      if (!(await isPersistentStoreReady())) {
+        return jsonResponse({ ok: false, error: 'Live-Synchronisierung ist wegen nicht verfügbarem dauerhaftem Speicher vorübergehend deaktiviert.' }, 503);
+      }
     }
   }
 
@@ -244,7 +251,7 @@ assert "Authorization" in workspace_check and "liveApiFetch(" in workspace_check
 wa_check = whatsapp_client.read_text(encoding="utf-8")
 assert "getWhatsAppAuthHeaders" in wa_check and "Authorization" in wa_check
 assert "routePath === '/api/whatsapp/messages'" in api_check
-assert "routePath === '/api/scan-worksheet'" in api_check
+assert "routePath.startsWith('/api/scan-')" in api_check
 assert "liveApiFetch(" in scanner.read_text(encoding="utf-8")
 assert "liveApiFetch(" in watch_workspace.read_text(encoding="utf-8")
 assert "new EventSource(" not in watch_workspace.read_text(encoding="utf-8")

@@ -41,4 +41,5 @@ public class WearSyncService extends WearableListenerService {
         Intent updated = new Intent(ACTION_TIMETABLE_UPDATED);
         updated.setPackage(getPackageName());
         sendBroadcast(updated);
-    }}
+    }
+}

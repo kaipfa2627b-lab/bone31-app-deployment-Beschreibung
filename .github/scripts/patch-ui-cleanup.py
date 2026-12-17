@@ -180,8 +180,8 @@ watch = replace_once(watch, "<span>Tools</span>", "<span>Pause</span>", "watch p
 write("src/components/apps/LernOsWatchApp.tsx", watch)
 
 vite = read("vite.config.ts")
-vite = replace_once(vite, "name: '$coolZz.HooD',", "name: 'LernOS',", "PWA app name")
-vite = replace_once(vite, "short_name: '$coolZz.HooD',", "short_name: 'LernOS',", "PWA short name")
+vite = replace_once(vite, "          name: '$coolZz.HooD',", "          name: 'LernOS',", "PWA app name")
+vite = replace_once(vite, "          short_name: '$coolZz.HooD',", "          short_name: 'LernOS',", "PWA short name")
 vite = replace_once(vite, "start_url: '/?mode=scanner',", "start_url: '/',", "PWA default start page")
 write("vite.config.ts", vite)
 

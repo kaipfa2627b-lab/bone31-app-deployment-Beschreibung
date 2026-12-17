@@ -1,11 +1,12 @@
 [build]
-  command = "bun install --frozen-lockfile && bun run build"
-  publish = "dist"
+  command = "unzip -q LernOS-release-ready-source.zip -d extracted && cd extracted && bun install --frozen-lockfile && bun run lint && bun run build"
+  publish = "extracted/dist"
 
 [build.environment]
   NODE_VERSION = "22"
 
 [functions]
+  directory = "extracted/netlify/functions"
   node_bundler = "esbuild"
 
 [[redirects]]

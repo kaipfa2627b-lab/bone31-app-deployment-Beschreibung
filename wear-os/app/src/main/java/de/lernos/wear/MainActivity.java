@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         long syncedAt = prefs.getLong("schedule_synced_at", 0L);
         long editedAt = prefs.getLong("schedule_locally_edited_at", 0L);
-        if (editedAt > syncedAt) return "Lokal geändert · wartet auf Handy-Sync";
+        if (editedAt > syncedAt) return "Nur lokal auf der Uhr gespeichert · nicht ans Handy übertragen";
         if (syncedAt <= 0L) return "Noch nicht mit dem Handy verbunden";
         String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(syncedAt));
         long ageMinutes = Math.max(0L, (System.currentTimeMillis() - syncedAt) / 60000L);
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
         input.setMinLines(5);
         new AlertDialog.Builder(this)
             .setTitle("Heutiger Stundenplan")
-            .setMessage("Trage deine Fächer und Zeiten zeilenweise ein.")
+            .setMessage("Trage deine Fächer und Zeiten zeilenweise ein. Änderungen hier werden nur auf der Uhr gespeichert und nicht ans Handy übertragen.")
             .setView(input)
             .setNegativeButton("Abbrechen", null)
             .setPositiveButton("Speichern", (dialog, which) -> {

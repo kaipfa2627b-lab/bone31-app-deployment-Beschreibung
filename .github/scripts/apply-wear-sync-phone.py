@@ -68,18 +68,35 @@ if effect_marker not in w:
     }).LernOsWearBridge;
     if (!bridge || typeof bridge.sendTimetable !== 'function') return;
 
-    const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long' })
-      .format(new Date())
-      .toLocaleLowerCase('de-DE');
-    const todaysEntries = scheduleEntries
-      .filter((entry) => String(entry.day).toLocaleLowerCase('de-DE') === today)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const displayText = todaysEntries.length
-      ? todaysEntries.map((entry) =>
-          `${entry.startTime}–${entry.endTime}  ${entry.subject}${entry.room ? ` · ${entry.room}` : ''}`
-        ).join('\\n')
-      : 'Heute kein Unterricht eingetragen.';
-    bridge.sendTimetable(displayText);
+    const sendToday = () => {
+      const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long' })
+        .format(new Date())
+        .toLocaleLowerCase('de-DE');
+      const todaysEntries = scheduleEntries
+        .filter((entry) => String(entry.day).toLocaleLowerCase('de-DE') === today)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+      const displayText = todaysEntries.length
+        ? todaysEntries.map((entry) =>
+            `${entry.startTime}–${entry.endTime}  ${entry.subject}${entry.room ? ` · ${entry.room}` : ''}`
+          ).join('\\n')
+        : 'Heute kein Unterricht eingetragen.';
+      bridge.sendTimetable(displayText);
+    };
+
+    // Retry while the phone app is open so a temporarily disconnected watch
+    // receives the latest schedule after it reconnects.
+    sendToday();
+    const retry = window.setInterval(sendToday, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sendToday();
+    };
+    window.addEventListener('focus', sendToday);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(retry);
+      window.removeEventListener('focus', sendToday);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [scheduleEntries]);
 
 '''

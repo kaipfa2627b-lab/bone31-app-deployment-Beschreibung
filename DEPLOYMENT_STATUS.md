@@ -52,3 +52,10 @@ A second access-control finding was confirmed: the Netlify live-sync endpoints a
 - The latest CI workflow for this change is [run 50130042859](https://github.com/kaipfa2627b-lab/bone31-app-deployment-Beschreibung/actions/runs/50130042859). The storage patch, Firebase authorization patch, and Firebase project-ID check have completed successfully in its build job; the web production build was still running at the last check.
 - The public health endpoints at `https://coolzzhood.netlify.app/api/health` and `/api/health/ready` could not be reached from the current verification environment. Therefore the live Netlify deployment and production Blobs readiness remain unverified.
 - No Netlify deployment connector or deployment credential is available in this workspace. The repository's `netlify.toml` is ready for Netlify Git-based builds, but a successful Netlify publish must be confirmed in the Netlify site dashboard or by a reachable live health endpoint.
+
+
+## Latest complete build (2026-12-17)
+
+GitHub Actions run [50130042859](https://github.com/kaipfa2627b-lab/bone31-app-deployment-Beschreibung/actions/runs/50130042859) completed successfully for commit `3d8f4a2666857f1e1250d5a5c25fe9606c4e330d`. The hosted web production build, Android debug APK variants (handy, scanner, tablet, watch WebView), and native Wear OS APK were built and uploaded. The generated source diagnostics were inspected to confirm that the in-memory live-sync fallback is absent and Firebase token verification / UID namespacing remain present.
+
+A successful CI build does not verify the public Netlify deployment or actual device operation. The Netlify health endpoints and real login/sync tests remain outstanding.

@@ -1,5 +1,5 @@
 [build]
-  command = "unzip -q LernOS-release-ready-source.zip -d extracted && cd extracted && bun install && bun run lint && bun run build"
+  command = "unzip -q LernOS-release-ready-source.zip -d extracted && cd extracted && python3 ../.github/scripts/apply-scanner-settings.py && bun install && bun run lint && bun run build"
   publish = "extracted/dist"
 
 [build.environment]

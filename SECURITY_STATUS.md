@@ -23,3 +23,25 @@ Consequently, these live-channel tables must be treated as public-to-anyone-who-
 5. Keep private personal data in the UID-scoped Firestore collections until this migration is complete.
 
 No live-channel policy or pairing behavior was changed in this update because simply tightening the existing RLS rules would break the current no-Supabase-login pairing flow. This is a security finding and a required architecture task, not a claim that the risk has been fixed.
+
+
+## Second finding: Netlify live-sync API is also unauthenticated
+
+The deployed function source contains public GET/POST/DELETE handlers for:
+- `/api/live-sync/pair/status`, `/api/live-sync/pair`, and `/api/live-sync/pair/respond`
+- `/api/live-docs/list`, `/api/live-docs/publish`, and `/api/live-docs/:channel/:id`
+- `/api/live-timetable/list` and `/api/live-timetable/publish`
+- `/api/live-homeworks/list` and `/api/live-homeworks/publish`
+- `/api/live-spicker/list` and `/api/live-spicker/publish`
+
+These handlers currently accept channel names without verifying a Firebase ID token, and the storage keys are based on the channel rather than an authenticated owner. The default channel is a predictable classroom code. The Netlify API therefore has the same access-control problem independently of Supabase. Fixing only the Supabase RLS policies would not make live sync private.
+
+## Required implementation order
+
+1. Add server-side Firebase ID-token verification for all private live-sync and pairing routes. Reject missing, expired, unverified, or invalid tokens with HTTP 401.
+2. Scope every live-sync storage key and pairing request to the verified Firebase UID. Device pairing must require the same owner or an explicit owner-approved invite.
+3. Update web and Android WebView clients to attach fresh Firebase ID tokens. Do not put service-role keys or Firebase service-account credentials in client code.
+4. Disable direct browser Supabase live-channel reads/writes; route live sync through the authenticated API only. Apply deny-by-default RLS to legacy live-channel tables after migration.
+5. Add integration tests for unauthenticated denial, cross-account isolation, same-account device pairing, token expiry, and durable storage failures.
+
+The current implementation is not production-private until these steps are complete. No API authorization change was made in this review because the native watch / scanner pairing flows also need to be migrated together; changing only one client would strand existing devices.

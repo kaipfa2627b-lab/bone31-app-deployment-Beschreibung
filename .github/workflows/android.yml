@@ -31,7 +31,9 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           checks = {
-              "src/App.tsx": ["ArbeitsblattScannerApp", "LernOsWatchApp"],
+              "src/App.tsx": ["LernOsWorkspace", "WatchWorkspace"],
+              "src/components/apps/ArbeitsblattScannerApp.tsx": ["export const ArbeitsblattScannerApp"],
+              "src/components/apps/LernOsWatchApp.tsx": ["export const LernOsWatchApp"],
               "src/lib/googleAuth.ts": ["signInWithPopup", "isFirebaseConfigured"],
               "netlify/functions/api.mjs": ["/api/health", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
               "firestore.rules": ["request.auth.uid == userId", "allow read, write: if false"],

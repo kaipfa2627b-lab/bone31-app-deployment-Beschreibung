@@ -99,3 +99,12 @@ GitHub Actions run `50129533056` for commit `7dd50670845c1677254ed197ce98aff9b76
 The diagnostics artifact confirms the generated Netlify API rejects unauthenticated WhatsApp message reads and stores WhatsApp message lists under a verified-UID-prefixed key. It also confirms the web client sends the Firebase bearer token when requesting incoming messages.
 
 This validates the CI build output only. The Netlify deployment, actual signed-in WhatsApp message exchange, unauthenticated 401 response, cross-account isolation, and physical Android / Wear OS behavior have not been tested against the live service.
+
+
+## Durable storage fail-closed correction (2026-12-17)
+
+A further inspection of the generated Netlify function found that the original store wrapper could still fall back to an in-memory Map after a later Netlify Blobs read/write error, even after the initial readiness probe had passed. That could return apparent success for data that would not survive a function restart.
+
+The new build patch `.github/scripts/patch-live-store-failclosed.py` removes the volatile fallback. Netlify Blobs read/write failures now propagate as request failures instead of being silently served from process memory. The patch is wired into both `netlify.toml` and GitHub Actions before the Firebase live-sync authorization patch. CI checks the generated durable write implementation.
+
+This section supersedes earlier descriptions of the in-memory fallback as an acceptable fallback. It does not prove that the production Netlify site has deployed the change or that its Blobs storage is currently provisioned and healthy.

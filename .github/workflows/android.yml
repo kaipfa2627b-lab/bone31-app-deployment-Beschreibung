@@ -36,6 +36,10 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/fix-embedded-api-base.py
 
+      - name: Apply durable web-server health diagnostics
+        working-directory: extracted
+        run: python3 ../.github/scripts/patch-netlify-health.py
+
       - name: Apply phone-to-Wear OS timetable sync
         working-directory: extracted
         run: python3 ../.github/scripts/apply-wear-sync-phone.py
@@ -92,7 +96,7 @@ jobs:
               "src/components/apps/ArbeitsblattScannerApp.tsx": ["export const ArbeitsblattScannerApp", "Scanner-Einstellungen", "scanMaxDimension", "scanJpegQuality"],
               "src/components/apps/LernOsWatchApp.tsx": ["export const LernOsWatchApp"],
               "src/lib/googleAuth.ts": ["signInWithPopup", "isFirebaseConfigured"],
-              "netlify/functions/api.mjs": ["/api/health", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
+              "netlify/functions/api.mjs": ["/api/health", "/api/health/ready", "isPersistentStoreReady", "liveSyncStorage", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
               "firestore.rules": ["request.auth.uid == userId", "allow read, write: if false"],
               "android-apks/app/src/main/java/de/lernos/app/MainActivity.java": ["onShowFileChooser", "launchFileOrCameraChooser"]
           }

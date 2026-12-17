@@ -20,6 +20,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -31,12 +33,14 @@ public class MainActivity extends Activity {
     private TextView dayText;
     private TextView scheduleText;
     private TextView syncStatusText;
+    private TextView studyStatusText;
     private boolean receiverRegistered = false;
 
     private final BroadcastReceiver timetableReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (scheduleText != null) scheduleText.setText(loadSchedule());
             if (syncStatusText != null) syncStatusText.setText(loadSyncStatus());
+            updateStudyStatus();
         }
     };
     private TextView timerText;
@@ -134,6 +138,20 @@ public class MainActivity extends Activity {
         scheduleCard.addView(editSchedule, matchWrap());
 
         addGap(root, 12);
+        LinearLayout studyCard = card(root);
+        studyCard.addView(text("LERNEN & AUFGABEN", 12, Color.rgb(167, 139, 250), true), matchWrap());
+        studyStatusText = text("", 9, Color.LTGRAY, false);
+        studyStatusText.setPadding(0, dp(4), 0, dp(6));
+        studyCard.addView(studyStatusText, matchWrap());
+        Button homeworkButton = button("Hausaufgaben ansehen");
+        homeworkButton.setOnClickListener(v -> showHomeworkList());
+        studyCard.addView(homeworkButton, matchWrap());
+        Button learningButton = button("Lernkarten / Merksätze");
+        learningButton.setOnClickListener(v -> showLearningCards());
+        studyCard.addView(learningButton, matchWrap());
+        updateStudyStatus();
+
+        addGap(root, 12);
 
         LinearLayout breakCard = card(root);
         breakCard.addView(text("PAUSEN-TIMER", 11, Color.rgb(148, 163, 184), true), matchWrap());
@@ -222,6 +240,119 @@ public class MainActivity extends Activity {
             .show();
     }
 
+
+    private JSONObject loadStudyData() {
+        String raw = getSharedPreferences(PREFS, MODE_PRIVATE).getString("study_data", "{}");
+        try { return new JSONObject(raw); }
+        catch (Exception ignored) { return new JSONObject(); }
+    }
+
+    private void updateStudyStatus() {
+        if (studyStatusText == null) return;
+        JSONObject data = loadStudyData();
+        JSONArray homeworks = data.optJSONArray("homeworks");
+        JSONArray spickers = data.optJSONArray("spickers");
+        int open = 0;
+        if (homeworks != null) {
+            for (int i = 0; i < homeworks.length(); i++) {
+                JSONObject item = homeworks.optJSONObject(i);
+                if (item != null && !item.optBoolean("completed", false)) open++;
+            }
+        }
+        int cardCount = spickers == null ? 0 : spickers.length();
+        long syncedAt = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("study_synced_at", 0L);
+        if (syncedAt <= 0L) {
+            studyStatusText.setText("Noch keine Aufgaben oder Lernkarten vom Handy empfangen.");
+        } else {
+            String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(syncedAt));
+            studyStatusText.setText(open + " offene Aufgaben · " + cardCount + " Lernkarten · Sync " + time);
+        }
+    }
+
+    private void showHomeworkList() {
+        JSONArray items = loadStudyData().optJSONArray("homeworks");
+        if (items == null || items.length() == 0) {
+            new AlertDialog.Builder(this).setTitle("Hausaufgaben")
+                .setMessage("Noch keine Aufgaben synchronisiert. Öffne LernOS auf dem Handy und warte auf die Synchronisierung.")
+                .setPositiveButton("OK", null).show();
+            return;
+        }
+        java.util.ArrayList<JSONObject> rows = new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            rows.add(item);
+            String title = item.optString("title", "Aufgabe");
+            String subject = item.optString("subject", "");
+            String due = item.optString("dueDate", "");
+            String status = item.optBoolean("completed", false) ? "✓ " : "○ ";
+            labels.add(status + title + (subject.isEmpty() ? "" : " · " + subject) + (due.isEmpty() ? "" : " · " + due));
+        }
+        new AlertDialog.Builder(this).setTitle("Hausaufgaben")
+            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                JSONObject item = rows.get(which);
+                String details = item.optString("title", "Aufgabe") + "\n"
+                    + item.optString("subject", "") + "\n"
+                    + "Fällig: " + item.optString("dueDate", "Kein Datum")
+                    + (item.optString("dueTime", "").isEmpty() ? "" : " · " + item.optString("dueTime"))
+                    + "\nStatus: " + (item.optBoolean("completed", false) ? "Erledigt" : "Offen");
+                new AlertDialog.Builder(this).setTitle("Aufgabendetails")
+                    .setMessage(details).setPositiveButton("OK", null).show();
+            }).setNegativeButton("Schließen", null).show();
+    }
+
+    private void showLearningCards() {
+        JSONArray items = loadStudyData().optJSONArray("spickers");
+        if (items == null || items.length() == 0) {
+            new AlertDialog.Builder(this).setTitle("Lernkarten")
+                .setMessage("Noch keine Lernkarten synchronisiert. Sende einen Spickzettel aus LernOS auf dein Handy.")
+                .setPositiveButton("OK", null).show();
+            return;
+        }
+        java.util.ArrayList<JSONObject> rows = new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            rows.add(item);
+            labels.add(item.optString("title", "Lernkarte") + " · " + item.optString("subject", ""));
+        }
+        new AlertDialog.Builder(this).setTitle("Lernkarten")
+            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                JSONObject item = rows.get(which);
+                StringBuilder details = new StringBuilder();
+                details.append(item.optString("subject", "")).append("\n\n")
+                    .append(item.optString("title", "Lernkarte")).append("\n\n");
+                String mnemonic = item.optString("keyFormulaOrMnemonic", "");
+                if (!mnemonic.isEmpty()) details.append("Merksatz / Formel\n").append(mnemonic).append("\n\n");
+                JSONArray facts = item.optJSONArray("quickFacts");
+                if (facts != null && facts.length() > 0) {
+                    details.append("Kurz-Fakten\n");
+                    for (int i = 0; i < facts.length(); i++) details.append("• ").append(facts.optString(i)).append("\n");
+                    details.append("\n");
+                }
+                JSONArray sections = item.optJSONArray("sections");
+                if (sections != null) {
+                    for (int i = 0; i < sections.length(); i++) {
+                        JSONObject section = sections.optJSONObject(i);
+                        if (section == null) continue;
+                        details.append(section.optString("heading", "")).append("\n");
+                        JSONArray points = section.optJSONArray("points");
+                        if (points != null) for (int j = 0; j < points.length(); j++) details.append("• ").append(points.optString(j)).append("\n");
+                        details.append("\n");
+                    }
+                }
+                ScrollView contentScroll = new ScrollView(this);
+                TextView content = text(details.toString(), 13, Color.WHITE, false);
+                content.setGravity(Gravity.START);
+                content.setPadding(dp(12), dp(8), dp(12), dp(8));
+                contentScroll.addView(content);
+                new AlertDialog.Builder(this).setTitle("Lernkarte")
+                    .setView(contentScroll).setPositiveButton("Fertig", null).show();
+            }).setNegativeButton("Schließen", null).show();
+    }
+
     private String loadSyncStatus() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         long syncedAt = prefs.getLong("schedule_synced_at", 0L);
@@ -262,7 +393,7 @@ public class MainActivity extends Activity {
 
     private void updateClock() {
         clockText.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
-        dayText.setText(todayName());
+        dayText.setText(getSharedPreferences(PREFS, MODE_PRIVATE).getString("selected_schedule_day", todayName()));
         clockText.postDelayed(this::updateClock, 30000);
     }
 

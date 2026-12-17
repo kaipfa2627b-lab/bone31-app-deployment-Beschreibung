@@ -116,6 +116,58 @@ if effect_marker not in w:
 
 '''
     w = w.replace(marker, marker + "\n" + effect, 1)
+study_effect = '''
+  // Send compact homework and learning-card snapshots to the native Wear OS companion.
+  useEffect(() => {
+    const bridge = (window as Window & {
+      LernOsWearBridge?: { sendStudyData: (value: string) => void };
+    }).LernOsWearBridge;
+    if (!bridge || typeof bridge.sendStudyData !== 'function') return;
+
+    const sendStudyData = () => {
+      const payload = {
+        homeworks: homeworks.slice(0, 30).map((item) => ({
+          id: item.id,
+          title: item.title,
+          subject: item.subject,
+          dueDate: item.dueDate || '',
+          dueTime: item.dueTime || '',
+          entryType: item.entryType || 'hausaufgabe',
+          completed: Boolean(item.completed),
+        })),
+        spickers: spickers.slice(0, 20).map((card) => ({
+          id: card.id,
+          title: card.title,
+          subject: card.subject,
+          keyFormulaOrMnemonic: card.keyFormulaOrMnemonic || '',
+          quickFacts: Array.isArray(card.quickFacts) ? card.quickFacts.slice(0, 8).map(String) : [],
+          sections: Array.isArray(card.sections) ? card.sections.slice(0, 8).map((section) => ({
+            heading: section.heading || '',
+            points: Array.isArray(section.points) ? section.points.slice(0, 8).map(String) : [],
+          })) : [],
+          accentColor: card.accentColor || '#0EA5E9',
+          updatedAt: card.updatedAt || Date.now(),
+        })),
+        updatedAt: Date.now(),
+      };
+      bridge.sendStudyData(JSON.stringify(payload));
+    };
+
+    sendStudyData();
+    const retry = window.setInterval(sendStudyData, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sendStudyData();
+    };
+    window.addEventListener('focus', sendStudyData);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(retry);
+      window.removeEventListener('focus', sendStudyData);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [homeworks, spickers]);
+
+'''
 if (study_effect.strip() not in w:
     if effect_marker not in w:
         raise SystemExit("Timetable sync effect marker missing")

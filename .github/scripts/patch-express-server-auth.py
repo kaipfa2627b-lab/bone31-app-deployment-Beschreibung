@@ -161,6 +161,9 @@ route_replacements = [
     ("app.post('/api/whatsapp/qr/send', express.json({ limit: '1mb' }), async (req: Request", "app.post('/api/whatsapp/qr/send', express.json({ limit: '1mb' }), requireVerifiedFirebaseAccount, async (req: Request"),
     ("app.get('/api/whatsapp/messages', (req: Request", "app.get('/api/whatsapp/messages', requireVerifiedFirebaseAccount, (req: Request"),
     ("app.post('/api/whatsapp/bridge-incoming', express.json({ limit: '1mb' }), (req: Request", "app.post('/api/whatsapp/bridge-incoming', express.json({ limit: '1mb' }), requireVerifiedFirebaseAccount, (req: Request"),
+    ("    '/api/ai-tutor',\n    express.json({ limit: '2mb' }),", "    '/api/ai-tutor',\n    express.json({ limit: '2mb' }),\n    requireVerifiedFirebaseAccount,"),
+    ("    '/api/generate-spicker',\n    express.json({ limit: '25mb' }),", "    '/api/generate-spicker',\n    express.json({ limit: '25mb' }),\n    requireVerifiedFirebaseAccount,"),
+    ("    '/api/generate-presentation',\n    express.json({ limit: '25mb' }),", "    '/api/generate-presentation',\n    express.json({ limit: '25mb' }),\n    requireVerifiedFirebaseAccount,"),
 ]
 for old, new in route_replacements:
     server = replace_once(server, old, new, "route auth " + old[:60])
@@ -233,4 +236,47 @@ if client.count("await authenticatedWhatsAppFetch(") < 6:
     raise SystemExit("Not all WhatsApp QR API requests use authenticated fetch.")
 write("src/lib/whatsappClient.ts", client)
 
-print("PASS Express live-sync and WhatsApp routes require verified Firebase tokens and UID-scoped channels; WhatsApp QR client forwards auth.")
+# Protect Gemini-backed endpoints against unauthenticated API-key usage.
+api = read("netlify/functions/api.mjs")
+api = replace_once(
+    api,
+    "const requiresVerifiedAccount = isPrivateLiveRoute || routePath.startsWith('/api/scan-');",
+    "const requiresVerifiedAccount = isPrivateLiveRoute || routePath.startsWith('/api/scan-') || ['/api/ai-tutor', '/api/generate-spicker', '/api/generate-presentation'].includes(routePath);",
+    "Gemini API account gate",
+)
+write("netlify/functions/api.mjs", api)
+
+for filename, export_marker in [
+    ("src/lib/aiTutorClient.ts", "export async function askAiTutor"),
+    ("src/lib/spickerClient.ts", "export async function generateAiSpicker"),
+    ("src/lib/gruppenarbeitClient.ts", "export async function generateGroupPresentationAi"),
+]:
+    source = read(filename)
+    if "getVerifiedAiAuthHeaders" not in source:
+        source = "import { auth } from './firebase';\n" + source
+        helper = """
+async function getVerifiedAiAuthHeaders(): Promise<HeadersInit> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Bitte mit einem bestätigten Google-Konto anmelden, um die KI-Funktion zu verwenden.');
+  }
+  return { Authorization: 'Bearer ' + await user.getIdToken() };
+}
+
+"""
+        source = replace_once(source, export_marker, helper + export_marker, filename + " Firebase auth helper")
+    source = replace_once(
+        source,
+        "headers: { 'Content-Type': 'application/json' },",
+        "headers: { 'Content-Type': 'application/json', ...(await getVerifiedAiAuthHeaders()) },",
+        filename + " authenticated API headers",
+    )
+    write(filename, source)
+
+# Verify the AI endpoints are gated in both backend implementations.
+for endpoint in ["'/api/ai-tutor'", "'/api/generate-spicker'", "'/api/generate-presentation'"]:
+    if endpoint not in api or endpoint not in server:
+        raise SystemExit("Gemini endpoint auth coverage missing for " + endpoint)
+
+print("PASS Express and Netlify private routes, WhatsApp QR and Gemini API calls require verified Firebase authentication.")
+

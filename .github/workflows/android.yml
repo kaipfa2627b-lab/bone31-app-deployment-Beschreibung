@@ -24,6 +24,10 @@ jobs:
           unzip -q LernOS-release-ready-source.zip -d extracted
           find extracted -maxdepth 4 -type f | head -200
 
+      - name: Apply configurable scanner settings
+        working-directory: extracted
+        run: python3 ../.github/scripts/apply-scanner-settings.py
+
       - name: Verify release archive feature wiring
         working-directory: extracted
         shell: bash
@@ -32,7 +36,7 @@ jobs:
           from pathlib import Path
           checks = {
               "src/App.tsx": ["LernOsWorkspace", "WatchWorkspace"],
-              "src/components/apps/ArbeitsblattScannerApp.tsx": ["export const ArbeitsblattScannerApp"],
+              "src/components/apps/ArbeitsblattScannerApp.tsx": ["export const ArbeitsblattScannerApp", "Scanner-Einstellungen", "scanMaxDimension", "scanJpegQuality"],
               "src/components/apps/LernOsWatchApp.tsx": ["export const LernOsWatchApp"],
               "src/lib/googleAuth.ts": ["signInWithPopup", "isFirebaseConfigured"],
               "netlify/functions/api.mjs": ["/api/health", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],

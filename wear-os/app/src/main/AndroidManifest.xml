@@ -27,6 +27,10 @@
                     android:scheme="wear"
                     android:host="*"
                     android:pathPrefix="/lernos/timetable" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/lernos/study-data" />
             </intent-filter>
         </service>
     </application>

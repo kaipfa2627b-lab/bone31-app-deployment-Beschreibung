@@ -88,6 +88,9 @@ gate = r'''  // Every private live-sync endpoint requires a verified Firebase ID
       return jsonResponse({ ok: false, error: 'Anmeldung erforderlich oder Sitzung abgelaufen.' }, 401);
     }
     liveOwnerUid = liveUser.uid;
+    if (!(await isPersistentStoreReady())) {
+      return jsonResponse({ ok: false, error: 'Live-Synchronisierung ist wegen nicht verfügbarem dauerhaftem Speicher vorübergehend deaktiviert.' }, 503);
+    }
   }
 
 '''

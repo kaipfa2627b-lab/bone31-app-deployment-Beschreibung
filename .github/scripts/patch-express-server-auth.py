@@ -165,6 +165,37 @@ route_replacements = [
 for old, new in route_replacements:
     server = replace_once(server, old, new, "route auth " + old[:60])
 
+cors_old = """      } else if (req.headers.origin) {
+        const host = req.get('host');
+        try {
+          const parsedOrigin = new URL(req.headers.origin);
+          if (host && parsedOrigin.host === host) {
+            res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+            res.setHeader('Vary', 'Origin');
+          }
+        } catch {
+          // ignore malformed origin
+        }
+      }
+"""
+cors_new = """      } else if (req.headers.origin) {
+        try {
+          const parsedOrigin = new URL(req.headers.origin);
+          const configuredOrigin = new URL(DEFAULT_PUBLIC_APP_URL).origin;
+          const isLocalDevelopment =
+            parsedOrigin.hostname === 'localhost' ||
+            parsedOrigin.hostname === '127.0.0.1';
+          if (parsedOrigin.origin === configuredOrigin || isLocalDevelopment) {
+            res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+            res.setHeader('Vary', 'Origin');
+          }
+        } catch {
+          // ignore malformed or untrusted origins
+        }
+      }
+"""
+server = replace_once(server, cors_old, cors_new, "allow configured frontend origin for authenticated requests")
+
 if server.count("requireVerifiedFirebaseAccount") < len(route_replacements) + 1:
     raise SystemExit("Not all Express live-sync/WhatsApp routes require verified Firebase auth.")
 if "res.locals.firebaseUid = account.uid" not in server or "scopeChannel(req.query.channel)" not in server:

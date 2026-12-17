@@ -22,6 +22,7 @@ import android.content.IntentFilter;
 import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import com.google.android.gms.wearable.Wearable;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -297,9 +298,87 @@ public class MainActivity extends Activity {
                     + "Fällig: " + item.optString("dueDate", "Kein Datum")
                     + (item.optString("dueTime", "").isEmpty() ? "" : " · " + item.optString("dueTime"))
                     + "\nStatus: " + (item.optBoolean("completed", false) ? "Erledigt" : "Offen");
-                new AlertDialog.Builder(this).setTitle("Aufgabendetails")
-                    .setMessage(details).setPositiveButton("OK", null).show();
+                AlertDialog.Builder detailDialog = new AlertDialog.Builder(this).setTitle("Aufgabendetails")
+                    .setMessage(details);
+                if (!item.optBoolean("completed", false)) {
+                    detailDialog.setPositiveButton("Als erledigt markieren", (d, whichButton) -> markHomeworkCompleted(item));
+                } else {
+                    detailDialog.setPositiveButton("Bereits erledigt", null);
+                }
+                detailDialog.setNegativeButton("Schließen", null).show();
             }).setNegativeButton("Schließen", null).show();
+    }
+
+    private void markHomeworkCompleted(JSONObject selectedItem) {
+        try {
+            JSONObject data = loadStudyData();
+            JSONArray items = data.optJSONArray("homeworks");
+            if (items == null) return;
+            String selectedId = selectedItem.optString("id", "");
+            boolean found = false;
+            long updatedAt = System.currentTimeMillis();
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item != null && selectedId.equals(item.optString("id", ""))) {
+                    item.put("completed", true);
+                    item.put("updatedAt", updatedAt);
+                    items.put(i, item);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return;
+            data.put("homeworks", items);
+            data.put("updatedAt", updatedAt);
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("study_data", data.toString())
+                .putLong("study_local_edit_at", updatedAt)
+                .apply();
+            updateStudyStatus();
+
+            byte[] payload = new JSONObject()
+                .put("id", selectedId)
+                .put("completed", true)
+                .put("updatedAt", updatedAt)
+                .toString().getBytes(StandardCharsets.UTF_8);
+            Wearable.getNodeClient(this).getConnectedNodes()
+                .addOnSuccessListener(nodes -> {
+                    if (nodes == null || nodes.isEmpty()) {
+                        new AlertDialog.Builder(this).setTitle("Lokal erledigt")
+                            .setMessage("Auf der Uhr gespeichert. Das Handy ist gerade nicht verbunden; die Änderung wurde noch nicht übertragen.")
+                            .setPositiveButton("OK", null).show();
+                        return;
+                    }
+                    final int[] remaining = {nodes.size()};
+                    final boolean[] sent = {false};
+                    for (com.google.android.gms.wearable.Node node : nodes) {
+                        Wearable.getMessageClient(this)
+                            .sendMessage(node.getId(), "/lernos/homework-update", payload)
+                            .addOnSuccessListener(result -> {
+                                sent[0] = true;
+                                if (--remaining[0] == 0) {
+                                    new AlertDialog.Builder(this).setTitle("Hausaufgabe erledigt")
+                                        .setMessage("Änderung wurde an das verbundene Handy gesendet. LernOS übernimmt sie dort in deine Aufgabenliste.")
+                                        .setPositiveButton("OK", null).show();
+                                }
+                            })
+                            .addOnFailureListener(error -> {
+                                if (--remaining[0] == 0 && !sent[0]) {
+                                    new AlertDialog.Builder(this).setTitle("Noch nicht übertragen")
+                                        .setMessage("Die Änderung bleibt lokal auf der Uhr. Bitte verbinde das Handy und versuche es erneut.")
+                                        .setPositiveButton("OK", null).show();
+                                }
+                            });
+                    }
+                })
+                .addOnFailureListener(error -> new AlertDialog.Builder(this).setTitle("Noch nicht übertragen")
+                    .setMessage("Die Änderung bleibt lokal auf der Uhr. Bitte verbinde das Handy und versuche es erneut.")
+                    .setPositiveButton("OK", null).show());
+        } catch (Exception error) {
+            new AlertDialog.Builder(this).setTitle("Fehler")
+                .setMessage("Die Aufgabe konnte nicht aktualisiert werden.")
+                .setPositiveButton("OK", null).show();
+        }
     }
 
     private void showLearningCards() {

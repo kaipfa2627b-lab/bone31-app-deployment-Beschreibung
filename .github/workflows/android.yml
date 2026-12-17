@@ -114,32 +114,25 @@ jobs:
               raise SystemExit("MainActivity.java not found; cannot patch scanner chooser.")
 
           source = path.read_text(encoding="utf-8")
-          old = """                boolean hasCameraPerm = ContextCompat.checkSelfPermission(
-                    MainActivity.this,
-                    Manifest.permission.CAMERA
-                ) == PackageManager.PERMISSION_GRANTED;
-
-                if (!hasCameraPerm) {
-                    ActivityCompat.requestPermissions(
-                        MainActivity.this,
-                        new String[]{Manifest.permission.CAMERA},
-                        CAMERA_PERMISSION_REQUEST_CODE
-                    );
-                    return true;
-                }
-
-                launchFileOrCameraChooser(params);"""
-          new = """                // Opening the Android document picker does not require CAMERA permission.
-                // The optional camera capture is delegated to the installed camera app.
-                launchFileOrCameraChooser(params);"""
-
-          if old not in source:
+          start = source.find("boolean hasCameraPerm =")
+          if start < 0:
               if "Opening the Android document picker does not require CAMERA permission." in source:
                   print("Scanner chooser permission fix already present.")
               else:
-                  raise SystemExit("Expected scanner chooser block not found; refusing unsafe patch.")
+                  raise SystemExit("Scanner chooser permission block not found.")
           else:
-              path.write_text(source.replace(old, new, 1), encoding="utf-8")
+              call = source.find("launchFileOrCameraChooser(params);", start)
+              if call < 0:
+                  raise SystemExit("Scanner chooser call not found after permission block.")
+              line_start = source.rfind("\\n", 0, start) + 1
+              line_end = source.find("\\n", call)
+              indent = source[line_start:start]
+              patch = (
+                  indent + "// Opening the document picker does not require CAMERA permission.\\n"
+                  + indent + "launchFileOrCameraChooser(params);"
+              )
+              source = source[:line_start] + patch + source[line_end:]
+              path.write_text(source, encoding="utf-8")
               print("Removed unnecessary CAMERA permission gate from scanner file chooser.")
           PY
 

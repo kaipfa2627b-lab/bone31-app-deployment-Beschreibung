@@ -125,6 +125,8 @@ jobs:
               "netlify/functions/api.mjs": ["/api/health", "/api/health/ready", "isPersistentStoreReady", "liveSyncStorage", "isReadinessProbe", "firebaseAuthDomain", "verifyFirebaseIdToken", "liveOwnerUid", "/api/whatsapp/messages", "routePath === '/api/scan-worksheet'", "getDurableStore().setJSON(key, value)", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
               "src/lib/whatsappClient.ts": ["getWhatsAppAuthHeaders", "Authorization"],
               "src/components/os/LernOsWorkspace.tsx": ["liveApiFetch", "Authorization"],
+              "src/components/apps/ArbeitsblattScannerApp.tsx": ["liveApiFetch", "Authorization"],
+              "src/components/os/WatchWorkspace.tsx": ["liveApiFetch", "Authorization", "pollLiveSync"],
               "src/components/os/WatchWorkspace.tsx": ["liveApiFetch(", "pollLiveSync()"],
               "src/lib/supabaseSync.ts": ["private live sync is routed through authenticated Netlify API"],
               "firestore.rules": ["request.auth.uid == userId", "allow read, write: if false"],

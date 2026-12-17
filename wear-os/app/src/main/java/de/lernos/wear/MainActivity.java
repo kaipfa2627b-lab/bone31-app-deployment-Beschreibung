@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -17,15 +16,20 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String PREFS = "lernos_wear_local";
     private TextView clockText;
-    private TextView noteText;
+    private TextView dayText;
+    private TextView scheduleText;
     private TextView timerText;
+    private TextView timerStatus;
     private CountDownTimer timer;
-    private long remainingMs = 25 * 60 * 1000L;
+    private long remainingMs = 15 * 60 * 1000L;
+    private int selectedMinutes = 15;
     private boolean running = false;
 
     @Override public void onCreate(Bundle state) {
@@ -34,14 +38,17 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         buildUi();
         updateClock();
+        renderTimer();
     }
 
-    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
 
     private GradientDrawable panel(int color) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(22));
+        d.setCornerRadius(dp(20));
         d.setStroke(dp(1), Color.rgb(55, 65, 81));
         return d;
     }
@@ -69,67 +76,132 @@ public class MainActivity extends Activity {
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(24));
+        root.setPadding(dp(14), dp(12), dp(14), dp(20));
         root.setBackgroundColor(Color.BLACK);
         scroll.addView(root);
 
-        TextView brand = text("LERNOS", 13, Color.rgb(103, 232, 249), true);
-        root.addView(brand, matchWrap());
-        clockText = text("--:--", 34, Color.WHITE, true);
+        root.addView(text("LERNOS", 12, Color.rgb(103, 232, 249), true), matchWrap());
+        clockText = text("--:--", 28, Color.WHITE, true);
         root.addView(clockText, matchWrap());
-        TextView subtitle = text("DEIN LERNBEGLEITER", 10, Color.LTGRAY, true);
-        root.addView(subtitle, matchWrap());
+        root.addView(text("MEIN SCHULTAG", 10, Color.LTGRAY, true), matchWrap());
+        addGap(root, 10);
+
+        // The timetable is intentionally the first and largest card on the watch home screen.
+        LinearLayout scheduleCard = card(root);
+        scheduleCard.addView(text("STUNDENPLAN", 12, Color.rgb(103, 232, 249), true), matchWrap());
+        dayText = text(todayName(), 16, Color.WHITE, true);
+        dayText.setPadding(0, dp(7), 0, dp(7));
+        scheduleCard.addView(dayText, matchWrap());
+
+        scheduleText = text(loadSchedule(), 13, Color.WHITE, false);
+        scheduleText.setGravity(Gravity.CENTER);
+        scheduleText.setPadding(dp(4), dp(6), dp(4), dp(10));
+        scheduleCard.addView(scheduleText, matchWrap());
+
+        Button editSchedule = button("Stundenplan bearbeiten");
+        editSchedule.setOnClickListener(v -> editSchedule());
+        scheduleCard.addView(editSchedule, matchWrap());
+
         addGap(root, 12);
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        card.setBackground(panel(Color.rgb(15, 23, 42)));
-        root.addView(card, new LinearLayout.LayoutParams(-1, -2));
-        card.addView(text("FOKUS-TIMER", 11, Color.rgb(148, 163, 184), true), matchWrap());
-        timerText = text("25:00", 30, Color.WHITE, true);
-        card.addView(timerText, matchWrap());
-        Button timerButton = button("Start / Pause");
-        timerButton.setOnClickListener(v -> toggleTimer());
-        card.addView(timerButton, matchWrap());
-        Button resetButton = button("25 Minuten zurücksetzen");
-        resetButton.setOnClickListener(v -> resetTimer());
-        card.addView(resetButton, matchWrap());
+        LinearLayout breakCard = card(root);
+        breakCard.addView(text("PAUSEN-TIMER", 11, Color.rgb(148, 163, 184), true), matchWrap());
+        timerText = text("15:00", 30, Color.WHITE, true);
+        timerText.setPadding(0, dp(5), 0, dp(2));
+        breakCard.addView(timerText, matchWrap());
+        timerStatus = text("Pause auswählen", 10, Color.LTGRAY, false);
+        breakCard.addView(timerStatus, matchWrap());
 
-        addGap(root, 12);
-        LinearLayout noteCard = new LinearLayout(this);
-        noteCard.setOrientation(LinearLayout.VERTICAL);
-        noteCard.setPadding(dp(14), dp(14), dp(14), dp(14));
-        noteCard.setBackground(panel(Color.rgb(15, 23, 42)));
-        root.addView(noteCard, new LinearLayout.LayoutParams(-1, -2));
-        noteCard.addView(text("MEINE LERNNOTIZ", 11, Color.rgb(148, 163, 184), true), matchWrap());
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        noteText = text(prefs.getString("note", "Noch keine Lernnotiz gespeichert."), 14, Color.WHITE, false);
-        noteText.setPadding(0, dp(8), 0, dp(8));
-        noteCard.addView(noteText, matchWrap());
-        Button edit = button("Lernnotiz bearbeiten");
-        edit.setOnClickListener(v -> editNote());
-        noteCard.addView(edit, matchWrap());
+        LinearLayout choices = new LinearLayout(this);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        choices.setGravity(Gravity.CENTER);
+        Button fifteen = button("15 Min.");
+        Button thirty = button("30 Min.");
+        fifteen.setOnClickListener(v -> chooseTimer(15));
+        thirty.setOnClickListener(v -> chooseTimer(30));
+        choices.addView(fifteen, new LinearLayout.LayoutParams(0, -2, 1));
+        choices.addView(thirty, new LinearLayout.LayoutParams(0, -2, 1));
+        breakCard.addView(choices, matchWrap());
+
+        Button startPause = button("Start / Pause");
+        startPause.setOnClickListener(v -> toggleTimer());
+        breakCard.addView(startPause, matchWrap());
+        Button reset = button("Zurücksetzen");
+        reset.setOnClickListener(v -> resetTimer());
+        breakCard.addView(reset, matchWrap());
 
         addGap(root, 10);
-        root.addView(text("Offline nutzbar · Daten bleiben auf der Uhr", 9, Color.GRAY, false), matchWrap());
+        root.addView(text("Lernnotiz und Pausentimer funktionieren offline.", 9, Color.GRAY, false), matchWrap());
         setContentView(scroll);
     }
 
-    private LinearLayout.LayoutParams matchWrap() { return new LinearLayout.LayoutParams(-1, -2); }
+    private LinearLayout card(LinearLayout parent) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(12), dp(12), dp(12), dp(12));
+        c.setBackground(panel(Color.rgb(15, 23, 42)));
+        parent.addView(c, new LinearLayout.LayoutParams(-1, -2));
+        return c;
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(-1, -2);
+    }
+
     private void addGap(LinearLayout root, int h) {
         View gap = new View(this);
         root.addView(gap, new LinearLayout.LayoutParams(1, dp(h)));
     }
 
+    private String todayName() {
+        return new SimpleDateFormat("EEEE", Locale.GERMAN).format(new Date());
+    }
+
+    private String loadSchedule() {
+        String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString("schedule", "");
+        return saved.trim().isEmpty()
+            ? "Noch kein Stundenplan eingetragen.\nTippe auf „Stundenplan bearbeiten“."
+            : saved;
+    }
+
+    private void editSchedule() {
+        EditText input = new EditText(this);
+        input.setText(getSharedPreferences(PREFS, MODE_PRIVATE).getString("schedule", ""));
+        input.setHint("z. B.\n08:00 Mathe\n08:50 Deutsch\n09:40 Pause");
+        input.setSingleLine(false);
+        input.setMinLines(5);
+        new AlertDialog.Builder(this)
+            .setTitle("Heutiger Stundenplan")
+            .setMessage("Trage deine Fächer und Zeiten zeilenweise ein.")
+            .setView(input)
+            .setNegativeButton("Abbrechen", null)
+            .setPositiveButton("Speichern", (dialog, which) -> {
+                String value = input.getText().toString().trim();
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("schedule", value).apply();
+                scheduleText.setText(value.isEmpty()
+                    ? "Noch kein Stundenplan eingetragen.\nTippe auf „Stundenplan bearbeiten“."
+                    : value);
+            })
+            .show();
+    }
+
     private void updateClock() {
-        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", Locale.getDefault());
-        clockText.setText(f.format(new java.util.Date()));
+        clockText.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+        dayText.setText(todayName());
         clockText.postDelayed(this::updateClock, 30000);
+    }
+
+    private void chooseTimer(int minutes) {
+        if (running) return;
+        selectedMinutes = minutes;
+        remainingMs = minutes * 60 * 1000L;
+        renderTimer();
+        timerStatus.setText(minutes + " Minuten Pause ausgewählt");
     }
 
     private void renderTimer() {
@@ -142,16 +214,28 @@ public class MainActivity extends Activity {
             if (timer != null) timer.cancel();
             timer = null;
             running = false;
+            timerStatus.setText("Pausiert");
             return;
         }
+        if (remainingMs <= 0) {
+            remainingMs = selectedMinutes * 60 * 1000L;
+        }
         running = true;
+        timerStatus.setText("Pause läuft");
         timer = new CountDownTimer(remainingMs, 1000) {
-            @Override public void onTick(long millis) { remainingMs = millis; renderTimer(); }
+            @Override public void onTick(long millis) {
+                remainingMs = millis;
+                renderTimer();
+            }
             @Override public void onFinish() {
                 remainingMs = 0;
                 running = false;
                 renderTimer();
-                ((android.os.Vibrator)getSystemService(VIBRATOR_SERVICE)).vibrate(250);
+                timerStatus.setText("Pause beendet");
+                try {
+                    android.os.Vibrator vibrator = (android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);
+                    if (vibrator != null) vibrator.vibrate(300);
+                } catch (Exception ignored) { }
             }
         }.start();
     }
@@ -160,25 +244,9 @@ public class MainActivity extends Activity {
         if (timer != null) timer.cancel();
         timer = null;
         running = false;
-        remainingMs = 25 * 60 * 1000L;
+        remainingMs = selectedMinutes * 60 * 1000L;
         renderTimer();
-    }
-
-    private void editNote() {
-        EditText input = new EditText(this);
-        input.setText(getSharedPreferences(PREFS, MODE_PRIVATE).getString("note", ""));
-        input.setSingleLine(false);
-        input.setMinLines(3);
-        new AlertDialog.Builder(this)
-            .setTitle("Lernnotiz")
-            .setView(input)
-            .setNegativeButton("Abbrechen", null)
-            .setPositiveButton("Speichern", (dialog, which) -> {
-                String value = input.getText().toString().trim();
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("note", value).apply();
-                noteText.setText(value.isEmpty() ? "Noch keine Lernnotiz gespeichert." : value);
-            })
-            .show();
+        timerStatus.setText(selectedMinutes + " Minuten Pause ausgewählt");
     }
 
     @Override protected void onDestroy() {

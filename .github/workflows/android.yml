@@ -38,7 +38,8 @@ jobs:
             src/components/os/WatchWorkspace.tsx \
             src/components/os/LernOsWorkspace.tsx \
             .github/workflows/build-apks.yml \
-            package.json netlify.toml firebase-applet-config.json; do
+            package.json netlify.toml firebase-applet-config.json \\
+            netlify/functions/api.mjs; do
             if [ -f "$file" ]; then
               mkdir -p "../diagnostics/$(dirname "$file")"
               cp "$file" "../diagnostics/$file"

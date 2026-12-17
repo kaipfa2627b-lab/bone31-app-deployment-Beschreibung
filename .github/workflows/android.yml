@@ -51,6 +51,8 @@ jobs:
           workspace = Path("src/components/os/LernOsWorkspace.tsx").read_text(encoding="utf-8")
           wear_service = Path("../wear-os/app/src/main/java/de/lernos/wear/WearSyncService.java")
           wear_activity = Path("../wear-os/app/src/main/java/de/lernos/wear/MainActivity.java")
+          phone_service = Path("android-apks/app/src/main/java/de/lernos/app/WearSyncPhoneService.java")
+          phone_manifest = Path("android-apks/app/src/main/AndroidManifest.xml")
           checks = {
               "phone bridge": "LernOsWearBridge" in phone and "sendTimetable" in phone,
               "automatic daily timetable": "bridge.sendTimetable(weekText)" in workspace,
@@ -66,6 +68,11 @@ jobs:
               "watch study-data receiver": wear_service.is_file() and '"/lernos/study-data"' in wear_service.read_text(encoding="utf-8"),
               "native homework reader": wear_activity.is_file() and "showHomeworkList" in wear_activity.read_text(encoding="utf-8"),
               "native learning-card reader": wear_activity.is_file() and "showLearningCards" in wear_activity.read_text(encoding="utf-8"),
+              "watch homework completion action": wear_activity.is_file() and "markHomeworkCompleted" in wear_activity.read_text(encoding="utf-8"),
+              "phone Wearable reverse-sync listener": phone_service.is_file() and "/lernos/homework-update" in phone_service.read_text(encoding="utf-8"),
+              "phone listener manifest registration": phone_manifest.is_file() and "WearSyncPhoneService" in phone_manifest.read_text(encoding="utf-8"),
+              "phone WebView homework event receiver": "lernos-watch-homework-update" in phone,
+              "account homework update handler": "lernos-watch-homework-update" in workspace and "handleCloudSyncHomework(updated)" in workspace,
           }
           failed = [name for name, ok in checks.items() if not ok]
           for name, ok in checks.items():

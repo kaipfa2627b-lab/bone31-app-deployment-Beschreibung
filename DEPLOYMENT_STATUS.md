@@ -43,3 +43,12 @@
 
 ## Live-sync security review update (2026-12-17)
 A second access-control finding was confirmed: the Netlify live-sync endpoints also accept channel-only requests without Firebase ID-token verification, and their storage keys are channel-scoped. This is independent of the Supabase RLS issue. The complete endpoint list and migration sequence are recorded in `SECURITY_STATUS.md`. Do not treat live device sync as private or production-secure until server token verification, UID-scoped storage, client token forwarding, and cross-account tests are implemented together. No runtime behavior was changed in this documentation-only review.
+
+
+## Live-sync storage hardening and current deployment boundary (2026-12-17)
+
+- The generated Netlify function now uses Netlify Blobs directly for live-sync reads and writes; the process-local in-memory fallback has been removed by `.github/scripts/patch-live-store-failclosed.py`.
+- The fail-closed patch is included in both the Netlify build command and GitHub Actions before authenticated live-sync patching.
+- The latest CI workflow for this change is [run 50130042859](https://github.com/kaipfa2627b-lab/bone31-app-deployment-Beschreibung/actions/runs/50130042859). The storage patch, Firebase authorization patch, and Firebase project-ID check have completed successfully in its build job; the web production build was still running at the last check.
+- The public health endpoints at `https://coolzzhood.netlify.app/api/health` and `/api/health/ready` could not be reached from the current verification environment. Therefore the live Netlify deployment and production Blobs readiness remain unverified.
+- No Netlify deployment connector or deployment credential is available in this workspace. The repository's `netlify.toml` is ready for Netlify Git-based builds, but a successful Netlify publish must be confirmed in the Netlify site dashboard or by a reachable live health endpoint.

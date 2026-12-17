@@ -45,3 +45,24 @@ These handlers currently accept channel names without verifying a Firebase ID to
 5. Add integration tests for unauthenticated denial, cross-account isolation, same-account device pairing, token expiry, and durable storage failures.
 
 The current implementation is not production-private until these steps are complete. No API authorization change was made in this review because the native watch / scanner pairing flows also need to be migrated together; changing only one client would strand existing devices.
+
+
+## Mitigation implementation status (2026-12-17)
+
+A repository build patch has now been added in `.github/scripts/patch-live-sync-auth.py` and wired into both the GitHub Actions build and the Netlify build command.
+
+The patch:
+- verifies Firebase ID-token signature using Google's published Secure Token signing certificates;
+- checks issuer, audience, expiry, issued-at time, subject, and verified-email claim;
+- rejects unauthenticated requests to all `/api/live-*` routes with HTTP 401;
+- namespaces live storage keys by verified Firebase UID plus the existing channel;
+- sends the current Firebase ID token from the web workspace for the live API requests;
+- disables direct browser access to the legacy Supabase live-channel tables.
+
+The GitHub Actions run for commit `42747fa0e176eb902e507f1de92c8a30cea54cc1` has passed the authenticated-patch step, source checks, and web lint/production build. Android and Wear OS build steps were still running at the time of this note. This is not yet evidence of a live Netlify deployment or physical device verification.
+
+Remaining checks before calling this production-ready:
+1. Complete Android and Wear OS CI builds.
+2. Deploy the new web bundle and Netlify function.
+3. Test signed-in sync, expired/missing token rejection, and cross-account isolation against the deployed server.
+4. Verify scanner and watch pairing behavior on actual devices.

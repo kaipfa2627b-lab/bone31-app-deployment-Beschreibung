@@ -22,6 +22,37 @@ jobs:
           unzip -q LernOS-release-ready-source.zip -d extracted
           find extracted -maxdepth 4 -type f | head -200
 
+      - name: Collect source diagnostics for app repair
+        working-directory: extracted
+        shell: bash
+        run: |
+          mkdir -p ../diagnostics
+          for file in \
+            app/build.gradle \
+            app/src/main/AndroidManifest.xml \
+            app/src/main/java/de/lernos/app/MainActivity.java \
+            src/main.tsx src/App.tsx \
+            src/lib/googleAuth.ts src/lib/firebase.ts src/lib/apiBase.ts \
+            src/components/apps/ArbeitsblattScannerApp.tsx \
+            src/components/apps/LernOsWatchApp.tsx \
+            src/components/os/WatchWorkspace.tsx \
+            .github/workflows/build-apks.yml \
+            package.json netlify.toml; do
+            if [ -f "$file" ]; then
+              mkdir -p "../diagnostics/$(dirname "$file")"
+              cp "$file" "../diagnostics/$file"
+            fi
+          done
+          find ../diagnostics -type f -print
+
+      - name: Upload source diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: LernOS-source-diagnostics
+          path: diagnostics/**
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:

@@ -168,7 +168,7 @@ study_effect = '''
   }, [homeworks, spickers]);
 
 '''
-if (study_effect.strip() not in w:
+if study_effect.strip() not in w:
     if effect_marker not in w:
         raise SystemExit("Timetable sync effect marker missing")
     w = w.replace(effect_marker, study_effect + effect_marker, 1)

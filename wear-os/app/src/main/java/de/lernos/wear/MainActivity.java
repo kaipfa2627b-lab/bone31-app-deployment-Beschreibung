@@ -122,6 +122,9 @@ public class MainActivity extends Activity {
         scheduleText.setGravity(Gravity.CENTER);
         scheduleText.setPadding(dp(4), dp(6), dp(4), dp(10));
         scheduleCard.addView(scheduleText, matchWrap());
+        Button chooseDay = button("Wochentag auswählen");
+        chooseDay.setOnClickListener(v -> chooseScheduleDay());
+        scheduleCard.addView(chooseDay, matchWrap());
         syncStatusText = text(loadSyncStatus(), 9, Color.rgb(103, 232, 249), false);
         syncStatusText.setPadding(0, dp(2), 0, dp(4));
         scheduleCard.addView(syncStatusText, matchWrap());
@@ -187,10 +190,36 @@ public class MainActivity extends Activity {
     }
 
     private String loadSchedule() {
-        String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString("schedule", "");
-        return saved.trim().isEmpty()
-            ? "Noch kein Stundenplan eingetragen.\nTippe auf „Stundenplan bearbeiten“."
-            : saved;
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String saved = prefs.getString("schedule", "");
+        if (saved.trim().isEmpty()) {
+            return "Noch kein Stundenplan eingetragen.\\nÖffne LernOS auf dem Handy und synchronisiere deinen Stundenplan.";
+        }
+        String selectedDay = prefs.getString("selected_schedule_day", todayName());
+        String marker = "[[" + selectedDay + "]]";
+        int start = saved.indexOf(marker);
+        if (start < 0) return saved; // Backward compatibility with older single-day syncs.
+        start += marker.length();
+        while (start < saved.length() && saved.charAt(start) == '\\n') start++;
+        int end = saved.indexOf("[[", start);
+        String daySchedule = (end >= 0 ? saved.substring(start, end) : saved.substring(start)).trim();
+        return daySchedule.isEmpty() ? "Kein Unterricht eingetragen." : daySchedule;
+    }
+
+    private void chooseScheduleDay() {
+        final String[] days = {"Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"};
+        new AlertDialog.Builder(this)
+            .setTitle("Stundenplan – Wochentag")
+            .setItems(days, (dialog, which) -> {
+                String selected = days[which];
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("selected_schedule_day", selected)
+                    .apply();
+                dayText.setText(selected);
+                scheduleText.setText(loadSchedule());
+            })
+            .setNegativeButton("Abbrechen", null)
+            .show();
     }
 
     private String loadSyncStatus() {

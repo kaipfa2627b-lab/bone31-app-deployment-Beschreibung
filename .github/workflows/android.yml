@@ -153,6 +153,7 @@ jobs:
             src/lib/cloudSync.ts src/lib/supabaseSync.ts src/lib/storage.ts \
             src/lib/defaultTimetable.ts src/types/os.ts firestore.rules supabase/schema.sql \
             src/components/apps/ArbeitsblattScannerApp.tsx \
+            src/components/apps/WhatsAppApp.tsx \
             src/components/apps/LernOsWatchApp.tsx \
             src/components/os/WatchWorkspace.tsx \
             src/components/os/LernOsWorkspace.tsx \

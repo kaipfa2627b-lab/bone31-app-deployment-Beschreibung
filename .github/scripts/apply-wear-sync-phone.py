@@ -3,7 +3,7 @@ from pathlib import Path
 root = Path(".")
 gradle = root / "android-apks/app/build.gradle"
 activity = root / "android-apks/app/src/main/java/de/lernos/app/MainActivity.java"
-workspace = root / "src/components/os/WatchWorkspace.tsx"
+workspace = root / "src/components/os/LernOsWorkspace.tsx"
 
 for path in (gradle, activity, workspace):
     if not path.is_file():
@@ -52,10 +52,10 @@ activity.write_text(a, encoding="utf-8")
 
 w = workspace.read_text(encoding="utf-8")
 marker = "  const effectiveSyncChannel = googleUser?.email ? googleUser.email.toLowerCase() : syncChannel;"
-effect_marker = "  // Send the signed-in user's current timetable directly to the paired Wear OS app."
+effect_marker = "  // Send the current phone timetable directly to the paired Wear OS app."
 if effect_marker not in w:
     if marker not in w:
-        raise SystemExit("WatchWorkspace timetable sync insertion point not found")
+        raise SystemExit("LernOsWorkspace timetable sync insertion point not found")
     effect = '''
   // Send the signed-in user's current timetable directly to the paired Wear OS app.
   useEffect(() => {

@@ -48,6 +48,10 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/patch-live-sync-auth.py
 
+      - name: Simplify app navigation, make timetable the start screen and fix app branding
+        working-directory: extracted
+        run: python3 ../.github/scripts/patch-ui-cleanup.py
+
       - name: Verify Firebase token audience matches project ID
         working-directory: extracted
         shell: bash

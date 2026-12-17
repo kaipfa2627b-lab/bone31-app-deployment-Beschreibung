@@ -40,19 +40,21 @@ end = source.find(end_marker, start + len(start_marker))
 if start < 0 or end < 0:
     raise SystemExit("Netlify health route block not found; refusing unsafe replacement.")
 
-new_health = r'''  // Health check reports durable storage readiness instead of assuming
-  // live sync works whenever the serverless function can answer HTTP requests.
-  if (req.method === 'GET' && (routePath === '/api/health' || routePath === '/api/health/ready')) {
+new_health = r'''  // Keep the liveness endpoint usable for the app, but make the dedicated
+  // readiness endpoint fail when durable live-sync storage is unavailable.
+  const isReadinessProbe = routePath === '/api/health/ready';
+  if (req.method === 'GET' && (routePath === '/api/health' || isReadinessProbe)) {
     const publicBase = resolvePublicBase(url);
     const storageReady = await isPersistentStoreReady();
     const services = {
       http: true,
       liveSyncStorage: storageReady,
-      firebase: true,
+      firebaseClientConfig: true,
+      firebaseAuthDomain: 'requires-console-verification',
       gemini: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
     };
     return jsonResponse({
-      ok: true,
+      ok: isReadinessProbe ? storageReady : true,
       status: storageReady ? 'ready' : 'degraded',
       version: CURRENT_APP_VERSION,
       appUrl: publicBase,
@@ -61,7 +63,7 @@ new_health = r'''  // Health check reports durable storage readiness instead of 
       liveSync: storageReady,
       services,
       checkedAt: new Date().toISOString(),
-    });
+    }, isReadinessProbe && !storageReady ? 503 : 200);
   }
 
 '''

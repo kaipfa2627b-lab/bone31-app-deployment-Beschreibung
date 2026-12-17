@@ -6,7 +6,9 @@ api = Path("netlify/functions/api.mjs")
 workspace = Path("src/components/os/LernOsWorkspace.tsx")
 supabase = Path("src/lib/supabaseSync.ts")
 whatsapp_client = Path("src/lib/whatsappClient.ts")
-for p in (api, workspace, supabase, whatsapp_client):
+scanner = Path("src/components/apps/ArbeitsblattScannerApp.tsx")
+watch_workspace = Path("src/components/os/WatchWorkspace.tsx")
+for p in (api, workspace, supabase, whatsapp_client, scanner, watch_workspace):
     if not p.is_file():
         raise SystemExit(f"Required source missing: {p}")
 
@@ -175,6 +177,66 @@ if "return false; // private live sync is routed through authenticated Netlify A
         raise SystemExit("Could not safely disable direct Supabase live-channel access")
     supabase.write_text(u, encoding="utf-8")
 
+
+# Secure scanner and watch workspaces with verified Firebase bearer tokens.
+def add_authenticated_fetch(path: Path) -> int:
+    source = path.read_text(encoding="utf-8")
+    if "async function liveApiFetch" not in source:
+        source = "import { auth } from '../../lib/firebase';\n" + source
+        helper = r"""
+async function liveApiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Bitte mit einem bestätigten Google-Konto anmelden, um private Daten zu synchronisieren oder Arbeitsblätter zu scannen.');
+  }
+  const token = await user.getIdToken();
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', 'Bearer ' + token);
+  return fetch(input, { ...init, headers });
+}
+
+"""
+        match = re.search(r"\n(?:const|type|interface|export const|export function) ", source)
+        if not match:
+            raise SystemExit(f"Could not find insertion point in {path}")
+        source = source[:match.start()+1] + helper + source[match.start()+1:]
+    source, converted = re.subn(
+        r"(?<![A-Za-z0-9_])fetch\((?=\s*getApiUrl\(\s*(?:'|\x60)/api/(?:live-|scan-))",
+        "liveApiFetch(",
+        source
+    )
+    path.write_text(source, encoding="utf-8")
+    if converted == 0:
+        raise SystemExit(f"No protected API calls converted in {path}")
+    print(f"Applied verified Firebase bearer-token fetch to {converted} requests in {path}")
+    return converted
+
+scanner_count = add_authenticated_fetch(scanner)
+watch_count = add_authenticated_fetch(watch_workspace)
+
+# EventSource cannot attach Authorization headers. Replace it with authenticated polling.
+watch_source = watch_workspace.read_text(encoding="utf-8")
+event_start = watch_source.find("    setLiveSyncState('reconnecting');\n    const es = new EventSource(")
+if event_start >= 0:
+    event_end = watch_source.find("\n  }, [\n    apiBaseReady,", event_start)
+    if event_end < 0:
+        raise SystemExit("Could not locate end of watch EventSource effect")
+    polling = """    setLiveSyncState('connected');
+    void pollLiveSync();
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void pollLiveSync();
+    }, 3000);
+    const onWake = () => void pollLiveSync();
+    window.addEventListener('focus', onWake);
+    window.addEventListener('online', onWake);
+    return () => {
+      window.clearInterval(pollTimer);
+      window.removeEventListener('focus', onWake);
+      window.removeEventListener('online', onWake);
+    };"""
+    watch_source = watch_source[:event_start] + polling + watch_source[event_end:]
+    watch_workspace.write_text(watch_source, encoding="utf-8")
+
 api_check = api.read_text(encoding="utf-8")
 workspace_check = workspace.read_text(encoding="utf-8")
 assert "verifyFirebaseIdToken(req)" in api_check and "liveOwnerUid" in api_check
@@ -182,4 +244,8 @@ assert "Authorization" in workspace_check and "liveApiFetch(" in workspace_check
 wa_check = whatsapp_client.read_text(encoding="utf-8")
 assert "getWhatsAppAuthHeaders" in wa_check and "Authorization" in wa_check
 assert "routePath === '/api/whatsapp/messages'" in api_check
-print(f"Applied Firebase-authenticated, UID-scoped live API protection; converted {count} live requests; secured WhatsApp message reads; disabled direct anon-key live-channel access.")
+assert "routePath === '/api/scan-worksheet'" in api_check
+assert "liveApiFetch(" in scanner.read_text(encoding="utf-8")
+assert "liveApiFetch(" in watch_workspace.read_text(encoding="utf-8")
+assert "new EventSource(" not in watch_workspace.read_text(encoding="utf-8")
+print(f"Applied Firebase-authenticated, UID-scoped live API protection; converted {count} workspace live requests, {scanner_count} scanner requests, and {watch_count} watch requests; secured WhatsApp reads and scanner AI endpoints; replaced EventSource with authenticated polling; disabled direct anon-key live-channel access.")

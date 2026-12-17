@@ -35,3 +35,8 @@
 - Gemini availability is reported from the server-side `GEMINI_API_KEY` environment variable; OCR/AI is not considered configured merely because the endpoint exists.
 - The health patch is applied both in the Netlify build and the Android CI validation build.
 - Latest verified Android CI before this health-readiness refinement: run 50050622776 succeeded, including web production build, Android debug APK, and native Wear OS APK. The later health-readiness refinement has not yet been confirmed by a new workflow run or live Netlify deployment.
+
+## Additional security review (2026-12-17)
+- Firestore personal data paths are UID-scoped and guarded by verified Firebase ownership rules.
+- The separate Supabase live-channel feature is not private: current RLS policies authorize by a guessable channel code, and the browser uses the public anon key without a Supabase user session. Do not treat those channel tables as private account storage.
+- The required remediation and migration constraints are documented in `SECURITY_STATUS.md`. The current channel flow was not changed because a simple RLS lock-down would break existing device pairing.

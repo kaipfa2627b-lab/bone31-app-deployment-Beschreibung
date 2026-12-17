@@ -118,8 +118,8 @@ async function liveApiFetch(input: RequestInfo | URL, init: RequestInit = {}): P
 '''
     w = w.replace(firebase_import, firebase_import + helper, 1)
 
-w, count = re.subn(r"fetch\((?=\s*getApiUrl\(\s*'/api/live-)", 'liveApiFetch(', w)
-if count < 8:
+w, count = re.subn(r"fetch\((?=\s*getApiUrl\(\s*(?:'|\\x60)/api/live-)", 'liveApiFetch(', w)
+if count < 10:
     raise SystemExit(f"Expected at least 8 live API fetch conversions, found {count}")
 workspace.write_text(w, encoding="utf-8")
 

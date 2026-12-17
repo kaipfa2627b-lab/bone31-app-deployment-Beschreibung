@@ -96,7 +96,7 @@ jobs:
               "src/components/apps/ArbeitsblattScannerApp.tsx": ["export const ArbeitsblattScannerApp", "Scanner-Einstellungen", "scanMaxDimension", "scanJpegQuality"],
               "src/components/apps/LernOsWatchApp.tsx": ["export const LernOsWatchApp"],
               "src/lib/googleAuth.ts": ["signInWithPopup", "isFirebaseConfigured"],
-              "netlify/functions/api.mjs": ["/api/health", "/api/health/ready", "isPersistentStoreReady", "liveSyncStorage", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
+              "netlify/functions/api.mjs": ["/api/health", "/api/health/ready", "isPersistentStoreReady", "liveSyncStorage", "isReadinessProbe", "firebaseAuthDomain", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
               "firestore.rules": ["request.auth.uid == userId", "allow read, write: if false"],
               "android-apks/app/src/main/java/de/lernos/app/MainActivity.java": ["onShowFileChooser", "launchFileOrCameraChooser"]
           }
@@ -126,6 +126,8 @@ jobs:
             android-apks/app/src/main/java/de/lernos/app/MainActivity.java \
             src/main.tsx src/App.tsx \
             src/lib/googleAuth.ts src/lib/firebase.ts src/lib/apiBase.ts \
+            src/lib/cloudSync.ts src/lib/supabaseSync.ts src/lib/storage.ts \
+            src/lib/defaultTimetable.ts src/types/os.ts firestore.rules supabase/schema.sql \
             src/components/apps/ArbeitsblattScannerApp.tsx \
             src/components/apps/LernOsWatchApp.tsx \
             src/components/os/WatchWorkspace.tsx \

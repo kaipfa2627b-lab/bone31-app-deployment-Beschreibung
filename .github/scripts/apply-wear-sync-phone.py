@@ -126,24 +126,24 @@ study_effect = '''
 
     const sendStudyData = () => {
       const payload = {
-        homeworks: homeworks.slice(0, 30).map((item) => ({
+        homeworks: homeworks.slice(0, 25).map((item) => ({
           id: item.id,
-          title: item.title,
-          subject: item.subject,
+          title: String(item.title || 'Aufgabe').slice(0, 180),
+          subject: String(item.subject || '').slice(0, 80),
           dueDate: item.dueDate || '',
           dueTime: item.dueTime || '',
           entryType: item.entryType || 'hausaufgabe',
           completed: Boolean(item.completed),
         })),
-        spickers: spickers.slice(0, 20).map((card) => ({
+        spickers: spickers.slice(0, 5).map((card) => ({
           id: card.id,
-          title: card.title,
-          subject: card.subject,
-          keyFormulaOrMnemonic: card.keyFormulaOrMnemonic || '',
-          quickFacts: Array.isArray(card.quickFacts) ? card.quickFacts.slice(0, 8).map(String) : [],
-          sections: Array.isArray(card.sections) ? card.sections.slice(0, 8).map((section) => ({
-            heading: section.heading || '',
-            points: Array.isArray(section.points) ? section.points.slice(0, 8).map(String) : [],
+          title: String(card.title || 'Lernkarte').slice(0, 180),
+          subject: String(card.subject || '').slice(0, 80),
+          keyFormulaOrMnemonic: String(card.keyFormulaOrMnemonic || '').slice(0, 500),
+          quickFacts: Array.isArray(card.quickFacts) ? card.quickFacts.slice(0, 5).map((fact) => String(fact).slice(0, 220)) : [],
+          sections: Array.isArray(card.sections) ? card.sections.slice(0, 4).map((section) => ({
+            heading: String(section.heading || '').slice(0, 120),
+            points: Array.isArray(section.points) ? section.points.slice(0, 4).map((point) => String(point).slice(0, 220)) : [],
           })) : [],
           accentColor: card.accentColor || '#0EA5E9',
           updatedAt: card.updatedAt || Date.now(),

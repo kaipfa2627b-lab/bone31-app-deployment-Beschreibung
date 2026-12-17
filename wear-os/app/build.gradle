@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         // Must match the phone's handy flavor so the Wear Data Layer can pair both apps.
-        applicationId 'de.lernos.handy'
+        applicationId 'de.lernos.handy.sync'
         minSdk 30
         targetSdk 34
         versionCode 2

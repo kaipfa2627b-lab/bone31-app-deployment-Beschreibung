@@ -58,7 +58,9 @@ jobs:
               "foreground retry": "visibilitychange" in workspace and "window.addEventListener('focus', sendToday)" in workspace,
               "watch listener": wear_service.is_file() and '"/lernos/timetable"' in wear_service.read_text(encoding="utf-8"),
               "watch sync status": wear_activity.is_file() and "schedule_synced_at" in wear_activity.read_text(encoding="utf-8"),
-              "local edit warning": wear_activity.is_file() and "schedule_locally_edited_at" in wear_activity.read_text(encoding="utf-8"),\n              "weekly timetable selector": wear_activity.is_file() and "chooseScheduleDay" in wear_activity.read_text(encoding="utf-8"),\n              "weekday payload": all(day in workspace for day in ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"]),
+              "local edit warning": wear_activity.is_file() and "schedule_locally_edited_at" in wear_activity.read_text(encoding="utf-8"),
+              "weekly timetable selector": wear_activity.is_file() and "chooseScheduleDay" in wear_activity.read_text(encoding="utf-8"),
+              "weekday payload": all(day in workspace for day in ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"]),
           }
           failed = [name for name, ok in checks.items() if not ok]
           for name, ok in checks.items():

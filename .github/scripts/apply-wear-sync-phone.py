@@ -1,0 +1,84 @@
+from pathlib import Path
+
+root = Path(".")
+gradle = root / "android-apks/app/build.gradle"
+activity = root / "android-apks/app/src/main/java/de/lernos/app/MainActivity.java"
+workspace = root / "src/components/os/WatchWorkspace.tsx"
+
+for path in (gradle, activity, workspace):
+    if not path.is_file():
+        raise SystemExit(f"Required file missing: {path}")
+
+g = gradle.read_text(encoding="utf-8")
+dependency = "    implementation 'com.google.android.gms:play-services-wearable:19.0.0'"
+if "play-services-wearable" not in g:
+    marker = "dependencies {"
+    if marker not in g:
+        raise SystemExit("Gradle dependencies block not found")
+    g = g.replace(marker, marker + "\n" + dependency, 1)
+    gradle.write_text(g, encoding="utf-8")
+
+a = activity.read_text(encoding="utf-8")
+if "import com.google.android.gms.wearable.Wearable;" not in a:
+    marker = "import org.json.JSONObject;"
+    if marker not in a:
+        raise SystemExit("MainActivity JSON import marker not found")
+    a = a.replace(marker, marker + "\nimport com.google.android.gms.wearable.Wearable;", 1)
+
+bridge_name = '}, "LernOsWearBridge");'
+if bridge_name not in a:
+    marker = "        webView.addJavascriptInterface(new Object() {"
+    if marker not in a:
+        raise SystemExit("MainActivity JavaScript bridge insertion point not found")
+    bridge = '''        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void sendTimetable(String timetable) {
+                if (timetable == null) return;
+                byte[] payload = timetable.getBytes(StandardCharsets.UTF_8);
+                if (payload.length == 0 || payload.length > 48 * 1024) return;
+                Wearable.getNodeClient(MainActivity.this).getConnectedNodes()
+                    .addOnSuccessListener(nodes -> {
+                        for (com.google.android.gms.wearable.Node node : nodes) {
+                            Wearable.getMessageClient(MainActivity.this)
+                                .sendMessage(node.getId(), "/lernos/timetable", payload);
+                        }
+                    });
+            }
+        }, "LernOsWearBridge");
+
+'''
+    a = a.replace(marker, bridge + marker, 1)
+activity.write_text(a, encoding="utf-8")
+
+w = workspace.read_text(encoding="utf-8")
+marker = "  const effectiveSyncChannel = googleUser?.email ? googleUser.email.toLowerCase() : syncChannel;"
+effect_marker = "  // Send the signed-in user's current timetable directly to the paired Wear OS app."
+if effect_marker not in w:
+    if marker not in w:
+        raise SystemExit("WatchWorkspace timetable sync insertion point not found")
+    effect = '''
+  // Send the signed-in user's current timetable directly to the paired Wear OS app.
+  useEffect(() => {
+    const bridge = (window as Window & {
+      LernOsWearBridge?: { sendTimetable: (value: string) => void };
+    }).LernOsWearBridge;
+    if (!bridge || typeof bridge.sendTimetable !== 'function') return;
+
+    const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long' })
+      .format(new Date())
+      .toLocaleLowerCase('de-DE');
+    const todaysEntries = scheduleEntries
+      .filter((entry) => String(entry.day).toLocaleLowerCase('de-DE') === today)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const displayText = todaysEntries.length
+      ? todaysEntries.map((entry) =>
+          `${entry.startTime}–${entry.endTime}  ${entry.subject}${entry.room ? ` · ${entry.room}` : ''}`
+        ).join('\\n')
+      : 'Heute kein Unterricht eingetragen.';
+    bridge.sendTimetable(displayText);
+  }, [scheduleEntries]);
+
+'''
+    w = w.replace(marker, marker + "\n" + effect, 1)
+workspace.write_text(w, encoding="utf-8")
+print("Wear OS phone bridge and automatic daily timetable push are configured.")

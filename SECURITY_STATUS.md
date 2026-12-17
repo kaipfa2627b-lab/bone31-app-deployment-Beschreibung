@@ -75,3 +75,18 @@ A further source review found that the Firebase token verifier must use the Fire
 The authenticated live API now also checks the durable Netlify Blobs readiness probe before handling private live-sync requests. If durable storage is unavailable, the endpoint returns HTTP 503 rather than silently accepting writes into an in-memory fallback that would be lost between function instances.
 
 These changes are covered by the GitHub Actions build checks. They still require a successful Netlify deployment and live-server verification; no claim is made that the public deployment has already updated.
+
+
+## WhatsApp incoming-message API hardening (2026-12-17)
+
+The WhatsApp message bridge had two additional private endpoints outside the `/api/live-*` route prefix: `GET /api/whatsapp/messages` and `POST /api/whatsapp/bridge-incoming`. They previously used a caller-supplied channel without verifying account ownership.
+
+The build patch now:
+- requires a verified Firebase ID token for both incoming-message endpoints;
+- namespaces the WhatsApp message store with the verified Firebase UID and channel;
+- updates `src/lib/whatsappClient.ts` so incoming-message reads send a fresh Firebase ID token and do not request private messages when no verified account is signed in;
+- adds CI checks for the protected route and authenticated client helper.
+
+The Android notification listener currently forwards notification events into the WebView, where the workspace merges them into local selected chats. The server bridge endpoint remains protected for any client that uses it. The static Netlify WhatsApp QR endpoints continue to report that persistent QR sessions require the separate Express live server; no working QR session or end-to-end WhatsApp device flow is claimed.
+
+The changes still require the new GitHub Actions run to pass and the updated Netlify function to be deployed and tested. Until then, this is a source/build-level mitigation, not proof of live production behavior.

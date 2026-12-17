@@ -114,7 +114,7 @@ public class MainActivity extends Activity {
         // The timetable is intentionally the first and largest card on the watch home screen.
         LinearLayout scheduleCard = card(root);
         scheduleCard.addView(text("STUNDENPLAN", 12, Color.rgb(103, 232, 249), true), matchWrap());
-        dayText = text(todayName(), 16, Color.WHITE, true);
+        dayText = text(getSharedPreferences(PREFS, MODE_PRIVATE).getString("selected_schedule_day", todayName()), 16, Color.WHITE, true);
         dayText.setPadding(0, dp(7), 0, dp(7));
         scheduleCard.addView(dayText, matchWrap());
 

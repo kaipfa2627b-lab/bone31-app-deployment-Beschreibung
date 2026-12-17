@@ -115,3 +115,17 @@ This section supersedes earlier descriptions of the in-memory fallback as an acc
 GitHub Actions run [50130042859](https://github.com/kaipfa2627b-lab/bone31-app-deployment-Beschreibung/actions/runs/50130042859) completed successfully for commit `3d8f4a2666857f1e1250d5a5c25fe9606c4e330d`. The generated-source diagnostics were downloaded and inspected: the Netlify API contains no `memoryStore` fallback, calls Netlify Blobs directly for durable writes, retains Firebase ID-token verification, and retains UID-scoped storage and WhatsApp route protection. The web production build, Android APK variants, and native Wear OS APK all built and uploaded successfully.
 
 This remains build/source verification only. Live Netlify deployment, actual API responses, Firebase sign-in, cross-account isolation, and physical-device sync have not been verified.
+
+
+## Scanner and watch client authentication follow-up (2026-12-17)
+
+The generated source diagnostics from successful build 50131089304 were inspected. They confirm:
+- the worksheet scanner's live document publishing, scan-worksheet, and scan-homework requests use a helper that attaches the current verified Firebase user's ID token;
+- the watch workspace's timetable, homework, spicker, and pairing requests use the same authenticated helper;
+- the watch workspace no longer uses unauthenticated EventSource for private sync; it polls through authenticated fetch requests instead;
+- the Netlify API applies the Firebase token gate to all /api/live-* routes and both private WhatsApp incoming-message routes, and prefixes the storage channel with the verified UID;
+- the live-sync store no longer contains a process-local memory fallback.
+
+CI run 50131089304 completed successfully for the web production build, Android APK variants, and native Wear OS APK. The workflow now adds explicit source checks for scanner and watch bearer-token wiring.
+
+Limitations remain: the live Netlify deployment and production Blobs service were not reachable for verification; token revocation / account-disabled status is not checked through the Firebase Admin SDK; and physical scanner, phone, and watch pairing/sync have not been tested on devices. Treat this as a build-verified mitigation, not a production security certification.

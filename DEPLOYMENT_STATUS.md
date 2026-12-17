@@ -1,22 +1,26 @@
-# Deployment handoff — 2026-12-16
+# LernOS deployment status
 
-## In diesem Stand korrigiert
-- CI nutzt `bun install --frozen-lockfile`, passend zur vorhandenen `bun.lock`; es gibt keine `package-lock.json`.
-- Release-Builds verwenden ausschließlich einen vorhandenen Produktions-Keystore.
-- Keine fest eingebauten Release-Passwörter und kein Debug-Signing-Fallback.
-- APK-Signaturen werden im Workflow mit `apksigner verify` geprüft.
-- `start` führt TypeScript über `tsx` aus.
-- `.gitignore` schließt Build-Ausgaben, Abhängigkeiten, lokale Laufzeitdaten und Signaturmaterial aus.
-- Netlify-Buildbefehl installiert Abhängigkeiten explizit mit Bun aus `bun.lock`.
+## Repository layout
+- The deployable frontend and Netlify function source are stored in `LernOS-release-ready-source.zip`.
+- Netlify must extract that archive before installing dependencies or building the Vite app.
+- The Netlify function directory is `extracted/netlify/functions`; the published frontend is `extracted/dist`.
 
-## Vor echtem Release erforderlich
-GitHub Actions Secrets:
-- `ANDROID_RELEASE_KEYSTORE_BASE64`
-- `ANDROID_RELEASE_STORE_PASSWORD`
-- `ANDROID_RELEASE_KEY_ALIAS`
-- `ANDROID_RELEASE_KEY_PASSWORD`
+## CI validation
+- GitHub Actions extracts the source archive, runs TypeScript validation and a production Vite build, then builds the Android debug APK.
+- A successful CI build confirms compilation and artifact creation, not device-level behavior or a live Netlify deployment.
 
-Es muss der bereits verwendete Produktions-Keystore sein, damit installierte Apps Updates akzeptieren.
+## Before production release
+- Configure the Firebase Authentication authorized domain for the actual deployed hostname.
+- Configure `GEMINI_API_KEY` in Netlify if automatic worksheet OCR and homework AI processing should be enabled. Without it, scan endpoints return a manual-entry fallback.
+- Configure the existing production Android signing keystore secrets before creating a release APK:
+  - `ANDROID_RELEASE_KEYSTORE_BASE64`
+  - `ANDROID_RELEASE_STORE_PASSWORD`
+  - `ANDROID_RELEASE_KEY_ALIAS`
+  - `ANDROID_RELEASE_KEY_PASSWORD`
+- Use the existing production keystore so installed apps can receive updates.
 
-## Nicht als erledigt behaupten
-Der GitHub-Push wurde durchgeführt. Ein Netlify-Deployment wurde nicht durchgeführt. Der lokale Produktions-Build kann wegen fehlender Frontend-Quellen unter `src/main.tsx` nicht abgeschlossen werden.
+## Not claimed as complete
+- No Netlify deployment is performed by this repository change alone.
+- Google sign-in still requires the deployed hostname to be authorized in Firebase Authentication.
+- The current watch APK is a WebView wrapper, not a standalone Wear OS application.
+- Scanner behavior, login, and device compatibility still require real-device tests.

@@ -28,16 +28,17 @@ jobs:
         run: |
           mkdir -p ../diagnostics
           for file in \
-            app/build.gradle \
-            app/src/main/AndroidManifest.xml \
-            app/src/main/java/de/lernos/app/MainActivity.java \
+            android-apks/app/build.gradle \
+            android-apks/app/src/main/AndroidManifest.xml \
+            android-apks/app/src/main/java/de/lernos/app/MainActivity.java \
             src/main.tsx src/App.tsx \
             src/lib/googleAuth.ts src/lib/firebase.ts src/lib/apiBase.ts \
             src/components/apps/ArbeitsblattScannerApp.tsx \
             src/components/apps/LernOsWatchApp.tsx \
             src/components/os/WatchWorkspace.tsx \
+            src/components/os/LernOsWorkspace.tsx \
             .github/workflows/build-apks.yml \
-            package.json netlify.toml; do
+            package.json netlify.toml firebase-applet-config.json; do
             if [ -f "$file" ]; then
               mkdir -p "../diagnostics/$(dirname "$file")"
               cp "$file" "../diagnostics/$file"

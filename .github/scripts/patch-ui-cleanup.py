@@ -180,26 +180,22 @@ watch = replace_once(watch, "<span>Tools</span>", "<span>Pause</span>", "watch p
 write("src/components/apps/LernOsWatchApp.tsx", watch)
 
 vite = read("vite.config.ts")
-vite = replace_once(vite, "          name: '$coolZz.HooD',", "          name: 'LernOS',", "PWA app name")
-vite = replace_once(vite, "          short_name: '$coolZz.HooD',", "          short_name: 'LernOS',", "PWA short name")
 vite = replace_once(vite, "start_url: '/?mode=scanner',", "start_url: '/',", "PWA default start page")
 write("vite.config.ts", vite)
 
 html = read("index.html")
-html = replace_once(html, "<title>$coolZz.HooD — Digitaler Lern-Arbeitsplatz & Android-Apps</title>", "<title>LernOS – Digitaler Lern-Arbeitsplatz</title>", "browser title")
-html = replace_once(html, '<meta name="apple-mobile-web-app-title" content="$coolZz.HooD" />', '<meta name="apple-mobile-web-app-title" content="LernOS" />', "Apple app title")
 html = replace_once(html, '<link rel="icon" type="image/jpeg" href="/assets/aistudio/1797373416112_f0ddaf24.jpg" />', '<link rel="icon" type="image/svg+xml" href="/icon.svg" />', "favicon")
 html = replace_once(html, '<link rel="apple-touch-icon" href="/assets/aistudio/1797373416112_f0ddaf24.jpg" />', '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />', "Apple touch icon")
 write("index.html", html)
 
 watch_manifest = json.loads(read("public/manifest-watch.webmanifest"))
-watch_manifest["name"] = "LernOS Watch"
-watch_manifest["short_name"] = "LernOS"
+watch_manifest["name"] = "$coolZz.HooD Watch"
+watch_manifest["short_name"] = "Watch"
 watch_manifest["description"] = "Stundenplan, Lernkarten, Aufgaben und Pausen-Timer auf der Smartwatch."
 write("public/manifest-watch.webmanifest", json.dumps(watch_manifest, ensure_ascii=False, indent=2) + "\n")
 
 metadata = json.loads(read("metadata.json"))
-metadata["name"] = "LernOS"
+metadata["name"] = "$coolZz.HooD"
 metadata["description"] = "Digitaler Lern-Arbeitsplatz mit Stundenplan, Aufgaben, Scanner, Lernkarten und geräteübergreifender Synchronisierung."
 write("metadata.json", json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
 
@@ -210,23 +206,23 @@ write("package.json", json.dumps(package, ensure_ascii=False, indent=2) + "\n")
 android_gradle_path = ROOT / "android-apks/app/build.gradle"
 if android_gradle_path.is_file():
     gradle = android_gradle_path.read_text(encoding="utf-8")
-    gradle = gradle.replace("'$coolZz.HooD Scanner'", "'LernOS Scanner'")
-    gradle = gradle.replace("'$coolZz.HooD Tablet'", "'LernOS Tablet'")
-    gradle = gradle.replace("'$coolZz.HooD Handy'", "'LernOS Handy'")
-    gradle = gradle.replace("'$coolZz.HooD Watch'", "'LernOS Watch'")
-    gradle = gradle.replace("'$coolZz.HooD'", "'LernOS'")
+    gradle = gradle.replace("'LernOS Scanner'", "'$coolZz.HooD Scanner'")
+    gradle = gradle.replace("'LernOS Tablet'", "'$coolZz.HooD Tablet'")
+    gradle = gradle.replace("'LernOS Handy'", "'$coolZz.HooD Handy'")
+    gradle = gradle.replace("'LernOS Watch'", "'$coolZz.HooD Watch'")
+    gradle = gradle.replace("'LernOS'", "'$coolZz.HooD'")
     android_gradle_path.write_text(gradle, encoding="utf-8")
 
 checks = {
     "src/components/os/AppNavigation.tsx": ["Weitere Apps", "Stundenplan", "Aufgaben", "Scanner"],
     "src/components/os/LernOsWorkspace.tsx": ["<AppNavigation", "'stundenplan')"],
     "src/components/apps/LernOsWatchApp.tsx": ["Pausen-Timer", "{[15, 30].map"],
-    "vite.config.ts": ["name: 'LernOS'", "start_url: '/'"],
-    "index.html": ['href="/icon.svg"', 'content="LernOS"'],
+    "vite.config.ts": ["start_url: '/'"],
+    "index.html": ['href="/icon.svg"', 'href="/apple-touch-icon.png"'],
 }
 for filename, needles in checks.items():
     text = read(filename)
     for needle in needles:
         if needle not in text:
             raise SystemExit(f"UI cleanup verification failed: {filename} missing {needle}")
-print("PASS compact app navigation, timetable-first start, 15/30-minute watch break timer, LernOS branding and app icons.")
+print("PASS compact app navigation, timetable-first start, 15/30-minute watch break timer and PWA/app icons.")

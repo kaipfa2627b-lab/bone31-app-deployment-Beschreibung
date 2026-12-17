@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -22,6 +23,34 @@ jobs:
           mkdir -p extracted
           unzip -q LernOS-release-ready-source.zip -d extracted
           find extracted -maxdepth 4 -type f | head -200
+
+      - name: Verify release archive feature wiring
+        working-directory: extracted
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          checks = {
+              "src/App.tsx": ["ArbeitsblattScannerApp", "LernOsWatchApp"],
+              "src/lib/googleAuth.ts": ["signInWithPopup", "isFirebaseConfigured"],
+              "netlify/functions/api.mjs": ["/api/health", "/api/scan-worksheet", "/api/scan-homework", "GEMINI_API_KEY"],
+              "firestore.rules": ["request.auth.uid == userId", "allow read, write: if false"],
+              "android-apks/app/src/main/java/de/lernos/app/MainActivity.java": ["onShowFileChooser", "launchFileOrCameraChooser"]
+          }
+          errors = []
+          for filename, needles in checks.items():
+              path = Path(filename)
+              if not path.is_file():
+                  errors.append(f"Missing required source: {filename}")
+                  continue
+              source = path.read_text(encoding="utf-8")
+              for needle in needles:
+                  if needle not in source:
+                      errors.append(f"{filename}: required marker missing: {needle}")
+          if errors:
+              raise SystemExit("Release archive checks failed:\\n- " + "\\n- ".join(errors))
+          print("Release archive checks passed: app entry, Google auth, scanner APIs, Firestore deny-by-default, Android file chooser.")
+          PY
 
       - name: Collect source diagnostics for app repair
         working-directory: extracted
@@ -58,7 +87,6 @@ jobs:
 
       - name: Validate hosted web app production build
         working-directory: extracted
-        continue-on-error: true
         shell: bash
         run: |
           if [ ! -f package.json ] || [ ! -f bun.lock ]; then

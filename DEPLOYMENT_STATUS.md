@@ -27,3 +27,11 @@
 - Automatic scanner OCR requires a valid Gemini API key and a real image test.
 - The current watch APK is a WebView wrapper, not a standalone Wear OS application.
 - Account isolation and sync rules need emulator/integration tests before production use.
+
+## Server health and cloud diagnostics (2026-12-17)
+- `/api/health` is the liveness check: it reports whether the HTTP function responds and separately reports durable live-sync storage.
+- `/api/health/ready` is the readiness check: it returns HTTP 503 when Netlify Blobs cannot complete a write/read probe.
+- The readiness payload distinguishes Firebase client configuration from Firebase Authorized Domains. The latter still requires a manual Firebase Console check and a real Google sign-in test.
+- Gemini availability is reported from the server-side `GEMINI_API_KEY` environment variable; OCR/AI is not considered configured merely because the endpoint exists.
+- The health patch is applied both in the Netlify build and the Android CI validation build.
+- Latest verified Android CI before this health-readiness refinement: run 50050622776 succeeded, including web production build, Android debug APK, and native Wear OS APK. The later health-readiness refinement has not yet been confirmed by a new workflow run or live Netlify deployment.

@@ -32,6 +32,10 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/fix-apk-status.py
 
+      - name: Fix embedded APK API base
+        working-directory: extracted
+        run: python3 ../.github/scripts/fix-embedded-api-base.py
+
       - name: Verify release archive feature wiring
         working-directory: extracted
         shell: bash

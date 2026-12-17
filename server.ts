@@ -1699,38 +1699,86 @@ async function startServer() {
     });
   });
 
-  // Health check
+  // Health check: report real service readiness instead of assuming every
+  // optional integration is configured merely because the HTTP server started.
+  const readFirebasePublicConfig = () => {
+    const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    try {
+      if (!fs.existsSync(firebaseConfigPath)) return null;
+      const parsed = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
+        projectId?: string;
+        apiKey?: string;
+        firestoreDatabaseId?: string;
+        authDomain?: string;
+      };
+      const projectId = String(parsed.projectId || '').trim();
+      const apiKey = String(parsed.apiKey || '').trim();
+      const firestoreDatabaseId = String(parsed.firestoreDatabaseId || '').trim();
+      const authDomain = String(parsed.authDomain || '').trim();
+      if (!projectId || !apiKey || !firestoreDatabaseId || !authDomain) return null;
+      return { projectId, apiKey, firestoreDatabaseId, authDomain };
+    } catch {
+      return null;
+    }
+  };
+
+  const getServerReadiness = () => {
+    let storageWritable = false;
+    try {
+      ensureDir(LIVE_SYNC_DIR);
+      fs.accessSync(LIVE_SYNC_DIR, fs.constants.R_OK | fs.constants.W_OK);
+      storageWritable = true;
+    } catch {
+      storageWritable = false;
+    }
+
+    const firebase = readFirebasePublicConfig();
+    return {
+      http: true,
+      liveSyncStorage: storageWritable,
+      firebase: Boolean(firebase),
+      gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      whatsappBridge: true,
+    };
+  };
+
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
+    const services = getServerReadiness();
+    const ready = services.http && services.liveSyncStorage;
+    res.status(ready ? 200 : 503).json({
+      ok: ready,
+      status: ready ? 'ready' : 'degraded',
       version: CURRENT_APP_VERSION,
       appUrl: DEFAULT_PUBLIC_APP_URL,
       lernosUrl: `${DEFAULT_PUBLIC_APP_URL}/lernos`,
       transport: 'sse',
-      liveSync: true,
+      liveSync: services.liveSyncStorage,
+      services,
+      checkedAt: new Date().toISOString(),
     });
   });
 
-  // Public Firebase cloud configuration status
+  app.get('/api/health/ready', (_req: Request, res: Response) => {
+    const services = getServerReadiness();
+    const ready = services.http && services.liveSyncStorage;
+    res.status(ready ? 200 : 503).json({
+      ok: ready,
+      status: ready ? 'ready' : 'degraded',
+      services,
+      checkedAt: new Date().toISOString(),
+    });
+  });
+
+  // Public Firebase configuration status. Only non-secret client configuration
+  // is returned; the presence of a project ID alone is not treated as ready.
   app.get('/api/cloud/config', (_req: Request, res: Response) => {
-    const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    let configured = false;
-    let projectId = '';
-    if (fs.existsSync(firebaseConfigPath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
-          projectId?: string;
-        };
-        projectId = String(parsed.projectId || '').trim();
-        configured = Boolean(projectId);
-      } catch {
-        configured = false;
-      }
-    }
+    const config = readFirebasePublicConfig();
     res.json({
       provider: 'firebase',
-      configured,
-      projectId,
+      configured: Boolean(config),
+      projectId: config?.projectId || '',
+      authDomain: config?.authDomain || '',
+      firestoreDatabaseId: config?.firestoreDatabaseId || '',
     });
   });
 

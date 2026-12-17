@@ -10,6 +10,10 @@ for path in (gradle, activity, workspace):
         raise SystemExit(f"Required file missing: {path}")
 
 g = gradle.read_text(encoding="utf-8")
+# Keep the sync-enabled phone app side-by-side with existing installs, avoiding
+# signature-update conflicts and preserving the user's current local app data.
+g = g.replace('applicationId "de.lernos.handy"', 'applicationId "de.lernos.handy.sync"', 1)
+g = g.replace("resValue \"string\", \"app_name\", '$coolZz.HooD Handy'", "resValue \"string\", \"app_name\", 'LernOS Handy Sync'", 1)
 dependency = "    implementation 'com.google.android.gms:play-services-wearable:19.0.0'"
 if "play-services-wearable" not in g:
     marker = "dependencies {"

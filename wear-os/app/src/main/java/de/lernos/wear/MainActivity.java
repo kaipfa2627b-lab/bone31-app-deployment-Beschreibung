@@ -211,14 +211,14 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String saved = prefs.getString("schedule", "");
         if (saved.trim().isEmpty()) {
-            return "Noch kein Stundenplan eingetragen.\\nÖffne LernOS auf dem Handy und synchronisiere deinen Stundenplan.";
+            return "Noch kein Stundenplan eingetragen.\nÖffne LernOS auf dem Handy und synchronisiere deinen Stundenplan.";
         }
         String selectedDay = prefs.getString("selected_schedule_day", todayName());
         String marker = "[[" + selectedDay + "]]";
         int start = saved.indexOf(marker);
         if (start < 0) return saved; // Backward compatibility with older single-day syncs.
         start += marker.length();
-        while (start < saved.length() && saved.charAt(start) == '\\n') start++;
+        while (start < saved.length() && saved.charAt(start) == '\n') start++;
         int end = saved.indexOf("[[", start);
         String daySchedule = (end >= 0 ? saved.substring(start, end) : saved.substring(start)).trim();
         return daySchedule.isEmpty() ? "Kein Unterricht eingetragen." : daySchedule;

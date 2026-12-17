@@ -28,6 +28,10 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/apply-scanner-settings.py
 
+      - name: Verify real APK download availability logic
+        working-directory: extracted
+        run: python3 ../.github/scripts/fix-apk-status.py
+
       - name: Verify release archive feature wiring
         working-directory: extracted
         shell: bash

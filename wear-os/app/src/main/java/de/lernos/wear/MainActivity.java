@@ -25,6 +25,7 @@ import org.json.JSONObject;
 import com.google.android.gms.wearable.Wearable;
 
 import java.text.SimpleDateFormat;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Locale;
 

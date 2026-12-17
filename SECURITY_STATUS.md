@@ -66,3 +66,12 @@ Remaining checks before calling this production-ready:
 2. Deploy the new web bundle and Netlify function.
 3. Test signed-in sync, expired/missing token rejection, and cross-account isolation against the deployed server.
 4. Verify scanner and watch pairing behavior on actual devices.
+
+
+## Follow-up correction and storage fail-closed behavior (2026-12-17)
+
+A further source review found that the Firebase token verifier must use the Firebase project's `projectId`, not the Firestore `firestoreDatabaseId`. The build patch now reads `projectId` directly from `firebase-applet-config.json` and injects it as the token audience. CI explicitly compares the generated verifier audience against that configured project ID.
+
+The authenticated live API now also checks the durable Netlify Blobs readiness probe before handling private live-sync requests. If durable storage is unavailable, the endpoint returns HTTP 503 rather than silently accepting writes into an in-memory fallback that would be lost between function instances.
+
+These changes are covered by the GitHub Actions build checks. They still require a successful Netlify deployment and live-server verification; no claim is made that the public deployment has already updated.

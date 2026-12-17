@@ -22,7 +22,7 @@ if "async function verifyFirebaseIdToken" not in s:
         raise SystemExit("API import marker missing")
     s = s.replace(import_marker, import_marker + "\nimport { createVerify } from 'node:crypto';", 1)
     helper = r'''
-const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '' + firebase_project_id + '';
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '__FIREBASE_PROJECT_ID__';
 let firebaseCertCache = { certs: null, expiresAt: 0 };
 
 async function getFirebaseSigningCertificates() {
@@ -72,6 +72,7 @@ async function verifyFirebaseIdToken(req) {
   }
 }
 '''
+    helper = helper.replace('__FIREBASE_PROJECT_ID__', firebase_project_id)
     marker = "const CORS_HEADERS = {"
     if marker not in s:
         raise SystemExit("API CORS marker missing")

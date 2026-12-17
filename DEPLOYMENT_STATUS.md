@@ -40,3 +40,6 @@
 - Firestore personal data paths are UID-scoped and guarded by verified Firebase ownership rules.
 - The separate Supabase live-channel feature is not private: current RLS policies authorize by a guessable channel code, and the browser uses the public anon key without a Supabase user session. Do not treat those channel tables as private account storage.
 - The required remediation and migration constraints are documented in `SECURITY_STATUS.md`. The current channel flow was not changed because a simple RLS lock-down would break existing device pairing.
+
+## Live-sync security review update (2026-12-17)
+A second access-control finding was confirmed: the Netlify live-sync endpoints also accept channel-only requests without Firebase ID-token verification, and their storage keys are channel-scoped. This is independent of the Supabase RLS issue. The complete endpoint list and migration sequence are recorded in `SECURITY_STATUS.md`. Do not treat live device sync as private or production-secure until server token verification, UID-scoped storage, client token forwarding, and cross-account tests are implemented together. No runtime behavior was changed in this documentation-only review.

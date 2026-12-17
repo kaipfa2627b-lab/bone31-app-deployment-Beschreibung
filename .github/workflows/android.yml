@@ -44,6 +44,24 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/patch-live-sync-auth.py
 
+      - name: Verify Firebase token audience matches project ID
+        working-directory: extracted
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("firebase-applet-config.json").read_text(encoding="utf-8"))
+          api = Path("netlify/functions/api.mjs").read_text(encoding="utf-8")
+          project_id = config.get("projectId")
+          expected = "const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '" + str(project_id) + "';"
+          if not project_id or expected not in api:
+              raise SystemExit("Firebase ID-token audience does not match firebase-applet-config.json projectId.")
+          if config.get("firestoreDatabaseId") == project_id:
+              print("Firebase project and Firestore database IDs happen to match.")
+          print("PASS Firebase ID-token audience uses the configured Firebase project ID.")
+          PY
+
       - name: Apply phone-to-Wear OS timetable sync
         working-directory: extracted
         run: python3 ../.github/scripts/apply-wear-sync-phone.py

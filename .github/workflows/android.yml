@@ -61,6 +61,11 @@ jobs:
               "local edit warning": wear_activity.is_file() and "schedule_locally_edited_at" in wear_activity.read_text(encoding="utf-8"),
               "weekly timetable selector": wear_activity.is_file() and "chooseScheduleDay" in wear_activity.read_text(encoding="utf-8"),
               "weekday payload": all(day in workspace for day in ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"]),
+              "phone study-data bridge": "sendStudyData" in phone and '"/lernos/study-data"' in phone,
+              "homework and learning-card payload": "homeworks: homeworks.slice" in workspace and "spickers: spickers.slice" in workspace,
+              "watch study-data receiver": wear_service.is_file() and '"/lernos/study-data"' in wear_service.read_text(encoding="utf-8"),
+              "native homework reader": wear_activity.is_file() and "showHomeworkList" in wear_activity.read_text(encoding="utf-8"),
+              "native learning-card reader": wear_activity.is_file() and "showLearningCards" in wear_activity.read_text(encoding="utf-8"),
           }
           failed = [name for name, ok in checks.items() if not ok]
           for name, ok in checks.items():

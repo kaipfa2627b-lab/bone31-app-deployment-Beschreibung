@@ -195,9 +195,12 @@ public class MainActivity extends Activity {
 
     private String loadSyncStatus() {
         long syncedAt = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("schedule_synced_at", 0L);
-        return syncedAt > 0
-            ? "Mit dem Handy synchronisiert"
-            : "Noch nicht mit dem Handy verbunden";
+        if (syncedAt <= 0L) return "Noch nicht mit dem Handy verbunden";
+        String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(syncedAt));
+        long ageMinutes = Math.max(0L, (System.currentTimeMillis() - syncedAt) / 60000L);
+        if (ageMinutes < 2L) return "Aktuell synchronisiert · " + time;
+        if (ageMinutes < 60L) return "Letzte Sync vor " + ageMinutes + " Min. · " + time;
+        return "Letzte Sync um " + time;
     }
 
     private void editSchedule() {

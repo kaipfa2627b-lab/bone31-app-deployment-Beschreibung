@@ -183,6 +183,22 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Package complete patched source for full application audit
+        shell: bash
+        run: |
+          zip -qr LernOS-full-source-audit.zip extracted \
+            -x "extracted/node_modules/*" "extracted/dist/*" "extracted/.git/*" \
+               "extracted/**/build/*" "extracted/**/.gradle/*"
+          test -s LernOS-full-source-audit.zip
+
+      - name: Upload complete patched source for audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: LernOS-full-source-audit
+          path: LernOS-full-source-audit.zip
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Validate hosted web app production build
         working-directory: extracted
         shell: bash

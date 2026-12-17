@@ -129,3 +129,10 @@ The generated source diagnostics from successful build 50131089304 were inspecte
 CI run 50131089304 completed successfully for the web production build, Android APK variants, and native Wear OS APK. The workflow now adds explicit source checks for scanner and watch bearer-token wiring.
 
 Limitations remain: the live Netlify deployment and production Blobs service were not reachable for verification; token revocation / account-disabled status is not checked through the Firebase Admin SDK; and physical scanner, phone, and watch pairing/sync have not been tested on devices. Treat this as a build-verified mitigation, not a production security certification.
+
+
+## Server-side authentication for scanner endpoints (2026-12-17)
+
+A further audit found that the scanner client attached Firebase ID tokens, but the API did not yet require them on scan routes. The auth patch now requires a cryptographically verified, email-verified Firebase ID token for every `/api/scan-*` endpoint, including worksheet, homework, and timetable scans. The durable-storage readiness gate remains limited to private live-sync routes; scan requests do not incorrectly depend on the Blobs health probe. CI now asserts the server-side `requiresVerifiedAccount` and `/api/scan-` guard as well as the scanner client's authenticated fetch helper.
+
+The change is in CI run 50133068910. At documentation time, the patch steps had succeeded and the web production build was still running. No live Netlify or physical-device validation is implied.

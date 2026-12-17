@@ -194,7 +194,10 @@ public class MainActivity extends Activity {
     }
 
     private String loadSyncStatus() {
-        long syncedAt = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("schedule_synced_at", 0L);
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        long syncedAt = prefs.getLong("schedule_synced_at", 0L);
+        long editedAt = prefs.getLong("schedule_locally_edited_at", 0L);
+        if (editedAt > syncedAt) return "Lokal geändert · wartet auf Handy-Sync";
         if (syncedAt <= 0L) return "Noch nicht mit dem Handy verbunden";
         String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(syncedAt));
         long ageMinutes = Math.max(0L, (System.currentTimeMillis() - syncedAt) / 60000L);
@@ -216,7 +219,11 @@ public class MainActivity extends Activity {
             .setNegativeButton("Abbrechen", null)
             .setPositiveButton("Speichern", (dialog, which) -> {
                 String value = input.getText().toString().trim();
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("schedule", value).apply();
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("schedule", value)
+                    .putLong("schedule_locally_edited_at", System.currentTimeMillis())
+                    .apply();
+                syncStatusText.setText(loadSyncStatus());
                 scheduleText.setText(value.isEmpty()
                     ? "Noch kein Stundenplan eingetragen.\nTippe auf „Stundenplan bearbeiten“."
                     : value);

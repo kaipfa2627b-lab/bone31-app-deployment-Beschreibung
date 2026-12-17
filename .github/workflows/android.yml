@@ -56,6 +56,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Validate hosted web app production build
+        working-directory: extracted
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ ! -f package.json ] || [ ! -f bun.lock ]; then
+            echo "::warning::Web source or bun.lock missing in release archive; Android build will continue."
+            exit 0
+          fi
+          curl -fsSL https://bun.sh/install | bash
+          export PATH="$HOME/.bun/bin:$PATH"
+          bun install --frozen-lockfile
+          bun run lint
+          bun run build
+
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:

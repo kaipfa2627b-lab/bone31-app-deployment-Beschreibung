@@ -66,6 +66,99 @@ if bridge_name not in a:
 
 '''
     a = a.replace(marker, bridge + marker, 1)
+
+# Receive watch-originated homework completion events inside the phone WebView.
+if "homeworkWearReceiver" not in a:
+    receiver_marker = '    @SuppressLint("SetJavaScriptEnabled")'
+    receiver = '''
+    private final BroadcastReceiver homeworkWearReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent == null || webView == null) return;
+            String raw = intent.getStringExtra("payload");
+            if (raw == null || raw.isEmpty() || raw.length() > 4096) return;
+            try {
+                JSONObject payload = new JSONObject(raw);
+                String js = "window.dispatchEvent(new CustomEvent('lernos-watch-homework-update', { detail: " + payload.toString() + " }));";
+                webView.post(() -> webView.evaluateJavascript(js, null));
+            } catch (Exception ignored) { }
+        }
+    };
+
+'''
+    if receiver_marker not in a:
+        raise SystemExit("Phone MainActivity receiver insertion point missing")
+    a = a.replace(receiver_marker, receiver + receiver_marker, 1)
+
+register_marker = '        registerReceiver(whatsAppSilentReceiver, filter);'
+register_add = register_marker + '''
+        IntentFilter homeworkFilter = new IntentFilter("de.lernos.app.WEAR_HOMEWORK_UPDATE");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(homeworkWearReceiver, homeworkFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(homeworkWearReceiver, homeworkFilter);
+        }
+'''
+if "homeworkWearReceiver, homeworkFilter" not in a:
+    if register_marker not in a:
+        raise SystemExit("Phone MainActivity registration point missing")
+    a = a.replace(register_marker, register_add, 1)
+
+destroy_marker = '            unregisterReceiver(whatsAppSilentReceiver);'
+if "unregisterReceiver(homeworkWearReceiver)" not in a:
+    if destroy_marker not in a:
+        raise SystemExit("Phone MainActivity cleanup point missing")
+    a = a.replace(destroy_marker, destroy_marker + '\n            unregisterReceiver(homeworkWearReceiver);', 1)
+
+# Add a native phone-side Wearable listener for reverse homework completion sync.
+service_path = root / "android-apks/app/src/main/java/de/lernos/app/WearSyncPhoneService.java"
+service_path.parent.mkdir(parents=True, exist_ok=True)
+service_source = """package de.lernos.app;
+
+import android.content.Intent;
+import com.google.android.gms.wearable.MessageEvent;
+import com.google.android.gms.wearable.WearableListenerService;
+import org.json.JSONObject;
+import java.nio.charset.StandardCharsets;
+
+public class WearSyncPhoneService extends WearableListenerService {
+    @Override public void onMessageReceived(MessageEvent event) {
+        if (event == null || !"/lernos/homework-update".equals(event.getPath())) {
+            super.onMessageReceived(event);
+            return;
+        }
+        try {
+            String raw = new String(event.getData(), StandardCharsets.UTF_8);
+            if (raw.isEmpty() || raw.length() > 4096) return;
+            JSONObject payload = new JSONObject(raw);
+            String id = payload.optString("id", "");
+            if (id.isEmpty() || !payload.has("completed")) return;
+            Intent update = new Intent("de.lernos.app.WEAR_HOMEWORK_UPDATE");
+            update.setPackage(getPackageName());
+            update.putExtra("payload", payload.toString());
+            sendBroadcast(update);
+        } catch (Exception ignored) { }
+    }
+}
+"""
+service_path.write_text(service_source, encoding="utf-8")
+
+manifest_path = root / "android-apks/app/src/main/AndroidManifest.xml"
+manifest_source = manifest_path.read_text(encoding="utf-8")
+service_declaration = """        <service
+            android:name=".WearSyncPhoneService"
+            android:exported="true"
+            android:permission="com.google.android.gms.permission.BIND_LISTENER">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/lernos/homework-update" />
+            </intent-filter>
+        </service>
+"""
+if "WearSyncPhoneService" not in manifest_source:
+    manifest_source = manifest_source.replace("</application>", service_declaration + "    </application>", 1)
+manifest_path.write_text(manifest_source, encoding="utf-8")
+
+
 activity.write_text(a, encoding="utf-8")
 
 w = workspace.read_text(encoding="utf-8")
@@ -172,6 +265,39 @@ if study_effect.strip() not in w:
     if effect_marker not in w:
         raise SystemExit("Timetable sync effect marker missing")
     w = w.replace(effect_marker, study_effect + effect_marker, 1)
+
+
+# Apply watch-originated homework completion to the signed-in user's existing record.
+event_marker = "  const handleCloudDeleteHomework = useCallback("
+watch_event_effect = '''
+  useEffect(() => {
+    const onWatchHomeworkUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string; completed?: boolean; updatedAt?: number }>).detail;
+      if (!detail || typeof detail.id !== 'string' || typeof detail.completed !== 'boolean') return;
+      void (async () => {
+        try {
+          const current = await getAllHomeworks();
+          const existing = current.find((item) => item.id === detail.id);
+          if (!existing) return;
+          const updated: HomeworkItem = { ...existing, completed: detail.completed, updatedAt: Math.max(Date.now(), Number(detail.updatedAt) || 0) };
+          await saveHomework(updated);
+          await handleHomeworksEntriesChanged();
+          await handleCloudSyncHomework(updated);
+        } catch (error) {
+          console.error('Watch homework update failed:', error);
+        }
+      })();
+    };
+    window.addEventListener('lernos-watch-homework-update', onWatchHomeworkUpdate);
+    return () => window.removeEventListener('lernos-watch-homework-update', onWatchHomeworkUpdate);
+  }, [handleCloudSyncHomework, handleHomeworksEntriesChanged]);
+
+'''
+if watch_event_effect.strip() not in w:
+    if event_marker not in w:
+        raise SystemExit("Homework cloud sync insertion point missing")
+    w = w.replace(event_marker, watch_event_effect + event_marker, 1)
+
 
 workspace.write_text(w, encoding="utf-8")
 print("Wear OS phone bridge and automatic daily timetable push are configured.")

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-api_path = Path("extracted/netlify/functions/api.mjs")
+api_path = Path("netlify/functions/api.mjs")
 if not api_path.is_file():
     raise SystemExit("Netlify API function missing from release source archive.")
 

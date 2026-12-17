@@ -36,6 +36,10 @@ jobs:
         working-directory: extracted
         run: python3 ../.github/scripts/fix-embedded-api-base.py
 
+      - name: Apply phone-to-Wear OS timetable sync
+        working-directory: extracted
+        run: python3 ../.github/scripts/apply-wear-sync-phone.py
+
       - name: Verify release archive feature wiring
         working-directory: extracted
         shell: bash

@@ -146,11 +146,12 @@ export function AppNavigation({
 workspace = read("src/components/os/LernOsWorkspace.tsx")
 workspace = replace_once(workspace, "import { HomeWidgets } from './HomeWidgets';", "import { HomeWidgets } from './HomeWidgets';\nimport { AppNavigation } from './AppNavigation';", "navigation import")
 workspace = replace_once(workspace, "initialApp ?? (initialMode === 'scanner' ? 'scanner' : null)", "initialApp ?? (initialMode === 'scanner' ? 'scanner' : 'stundenplan')", "default timetable screen")
-start = workspace.find("      {isPhoneLayout ? (", workspace.find("</main>"))
-end = workspace.find("      <SpickerDesignerModal", start)
-if start < 0 or end < 0:
-    raise SystemExit("Could not locate the existing app navigation block")
-replacement = """      <AppNavigation
+if "<AppNavigation" not in workspace:
+    start = workspace.find("      {isPhoneLayout ? (", workspace.find("</main>"))
+    end = workspace.find("      <SpickerDesignerModal", start)
+    if start < 0 or end < 0:
+        raise SystemExit("Could not locate the existing app navigation block")
+    replacement = """      <AppNavigation
         isPhoneLayout={isPhoneLayout}
         activeApp={activeApp}
         splitMode={splitMode}
@@ -164,7 +165,7 @@ replacement = """      <AppNavigation
       />
 
 """
-workspace = workspace[:start] + replacement + workspace[end:]
+    workspace = workspace[:start] + replacement + workspace[end:]
 write("src/components/os/LernOsWorkspace.tsx", workspace)
 write("src/components/os/AppNavigation.tsx", NAV)
 
@@ -174,7 +175,7 @@ watch = replace_once(watch, "const [timerPresetMins, setTimerPresetMins] = useSt
 watch = replace_once(watch, "const [timerRemainingSec, setTimerRemainingSec] = useState<number>(25 * 60);", "const [timerRemainingSec, setTimerRemainingSec] = useState<number>(15 * 60);", "break timer initial time")
 watch = replace_once(watch, "<span>Lern-Timer</span>", "<span>Pausen-Timer</span>", "break timer label")
 watch = replace_once(watch, "{[15, 25, 45].map((mins) => (", "{[15, 30].map((mins) => (", "break timer presets")
-watch = replace_once(watch, "grid grid-cols-3 gap-1.5", "grid grid-cols-2 gap-1.5", "break timer preset layout")
+watch = replace_once(watch, '<div className="grid grid-cols-3 gap-1.5">\\n                  {[15, 25, 45].map((mins) => (', '<div className="grid grid-cols-2 gap-1.5">\\n                  {[15, 25, 45].map((mins) => (', "break timer preset layout")
 watch = replace_once(watch, "{/* Compact Watch Focus Timer with Circular SVG Progress Ring */}", "{/* Kompakter Pausen-Timer mit Fortschrittsring */}", "break timer heading")
 watch = replace_once(watch, "<span>Tools</span>", "<span>Pause</span>", "watch pause tab label")
 write("src/components/apps/LernOsWatchApp.tsx", watch)

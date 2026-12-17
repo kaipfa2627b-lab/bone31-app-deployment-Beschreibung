@@ -279,7 +279,7 @@ watch_event_effect = '''
           const current = await getAllHomeworks();
           const existing = current.find((item) => item.id === detail.id);
           if (!existing) return;
-          const updated: HomeworkItem = { ...existing, completed: detail.completed, updatedAt: Math.max(Date.now(), Number(detail.updatedAt) || 0) };
+          const updated: HomeworkItem = { ...existing, completed: Boolean(detail.completed), updatedAt: Math.max(Date.now(), Number(detail.updatedAt) || 0) };
           await saveHomework(updated);
           await handleHomeworksEntriesChanged();
           await handleCloudSyncHomework(updated);

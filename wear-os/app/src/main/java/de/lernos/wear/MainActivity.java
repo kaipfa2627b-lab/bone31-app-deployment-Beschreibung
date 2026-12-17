@@ -15,6 +15,11 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -25,6 +30,15 @@ public class MainActivity extends Activity {
     private TextView clockText;
     private TextView dayText;
     private TextView scheduleText;
+    private TextView syncStatusText;
+    private boolean receiverRegistered = false;
+
+    private final BroadcastReceiver timetableReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (scheduleText != null) scheduleText.setText(loadSchedule());
+            if (syncStatusText != null) syncStatusText.setText(loadSyncStatus());
+        }
+    };
     private TextView timerText;
     private TextView timerStatus;
     private CountDownTimer timer;
@@ -37,6 +51,13 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
         buildUi();
+        IntentFilter syncFilter = new IntentFilter(WearSyncService.ACTION_TIMETABLE_UPDATED);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(timetableReceiver, syncFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(timetableReceiver, syncFilter);
+        }
+        receiverRegistered = true;
         updateClock();
         renderTimer();
     }
@@ -101,6 +122,9 @@ public class MainActivity extends Activity {
         scheduleText.setGravity(Gravity.CENTER);
         scheduleText.setPadding(dp(4), dp(6), dp(4), dp(10));
         scheduleCard.addView(scheduleText, matchWrap());
+        syncStatusText = text(loadSyncStatus(), 9, Color.rgb(103, 232, 249), false);
+        syncStatusText.setPadding(0, dp(2), 0, dp(4));
+        scheduleCard.addView(syncStatusText, matchWrap());
 
         Button editSchedule = button("Stundenplan bearbeiten");
         editSchedule.setOnClickListener(v -> editSchedule());
@@ -167,6 +191,13 @@ public class MainActivity extends Activity {
         return saved.trim().isEmpty()
             ? "Noch kein Stundenplan eingetragen.\nTippe auf „Stundenplan bearbeiten“."
             : saved;
+    }
+
+    private String loadSyncStatus() {
+        long syncedAt = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("schedule_synced_at", 0L);
+        return syncedAt > 0
+            ? "Mit dem Handy synchronisiert"
+            : "Noch nicht mit dem Handy verbunden";
     }
 
     private void editSchedule() {
@@ -251,6 +282,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (timer != null) timer.cancel();
+        if (receiverRegistered) {
+            try { unregisterReceiver(timetableReceiver); } catch (Exception ignored) { }
+            receiverRegistered = false;
+        }
         super.onDestroy();
     }
 }

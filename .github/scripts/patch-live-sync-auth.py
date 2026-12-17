@@ -5,7 +5,8 @@ import re
 api = Path("netlify/functions/api.mjs")
 workspace = Path("src/components/os/LernOsWorkspace.tsx")
 supabase = Path("src/lib/supabaseSync.ts")
-for p in (api, workspace, supabase):
+whatsapp_client = Path("src/lib/whatsappClient.ts")
+for p in (api, workspace, supabase, whatsapp_client):
     if not p.is_file():
         raise SystemExit(f"Required source missing: {p}")
 
@@ -82,7 +83,7 @@ gate_marker = "  // Live Pairing"
 gate = r'''  // Every private live-sync endpoint requires a verified Firebase ID token.
   // Storage is namespaced by UID so channel names cannot cross account boundaries.
   let liveOwnerUid = null;
-  if (routePath.startsWith('/api/live-')) {
+  if (routePath.startsWith('/api/live-') || routePath === '/api/whatsapp/messages' || routePath === '/api/whatsapp/bridge-incoming') {
     const liveUser = await verifyFirebaseIdToken(req);
     if (!liveUser) {
       return jsonResponse({ ok: false, error: 'Anmeldung erforderlich oder Sitzung abgelaufen.' }, 401);
@@ -99,7 +100,7 @@ if "let liveOwnerUid = null;" not in s:
         raise SystemExit("Live pairing marker missing")
     s = s.replace(gate_marker, gate + gate_marker, 1)
 
-for prefix in ("pair", "docs", "timetable", "homeworks", "spicker"):
+for prefix in ("pair", "docs", "timetable", "homeworks", "spicker", "whatsapp"):
     s = s.replace(
         "getChannelKey('" + prefix + "', channel)",
         "getChannelKey('" + prefix + "', liveOwnerUid + '-' + channel)"
@@ -132,6 +133,37 @@ if count < 10:
     raise SystemExit(f"Expected at least 8 live API fetch conversions, found {count}")
 workspace.write_text(w, encoding="utf-8")
 
+# Protect WhatsApp incoming-message reads with the verified Firebase identity.
+wa = whatsapp_client.read_text(encoding="utf-8")
+if "async function getWhatsAppAuthHeaders" not in wa:
+    wa_import = "import { getApiUrl, isApiReachable, probeActiveApiBase } from './apiBase';"
+    if wa_import not in wa:
+        raise SystemExit("WhatsApp client import marker missing")
+    wa = wa.replace(wa_import, wa_import + "\nimport { auth } from './firebase';", 1)
+    wa_helper = """
+
+async function getWhatsAppAuthHeaders(): Promise<HeadersInit | null> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) return null;
+  return { Authorization: 'Bearer ' + await user.getIdToken() };
+}
+"""
+    wa = wa.replace("export async function fetchWhatsAppIncoming(", wa_helper + "\nexport async function fetchWhatsAppIncoming(", 1)
+
+start = wa.find("export async function fetchWhatsAppIncoming(")
+if start < 0:
+    raise SystemExit("WhatsApp incoming function missing")
+end = wa.find("\n}\n", start)
+if end < 0:
+    raise SystemExit("WhatsApp incoming function end missing")
+block = wa[start:end]
+if "const headers = await getWhatsAppAuthHeaders();" not in block:
+    block = block.replace("  if (!isApiReachable() || !channel) return [];", "  if (!isApiReachable() || !channel) return [];\n  const headers = await getWhatsAppAuthHeaders();\n  if (!headers) return [];", 1)
+block = block.replace("{ cache: 'no-store' }", "{ cache: 'no-store', headers }", 1)
+if "headers" not in block:
+    raise SystemExit("Could not attach Firebase auth to WhatsApp incoming fetch")
+wa = wa[:start] + block + wa[end:]
+whatsapp_client.write_text(wa, encoding="utf-8")
 u = supabase.read_text(encoding="utf-8")
 if "return false; // private live sync is routed through authenticated Netlify API" not in u:
     u, n = re.subn(
@@ -147,4 +179,7 @@ api_check = api.read_text(encoding="utf-8")
 workspace_check = workspace.read_text(encoding="utf-8")
 assert "verifyFirebaseIdToken(req)" in api_check and "liveOwnerUid" in api_check
 assert "Authorization" in workspace_check and "liveApiFetch(" in workspace_check
-print(f"Applied Firebase-authenticated, UID-scoped live API protection; converted {count} client requests; disabled direct anon-key live-channel access.")
+wa_check = whatsapp_client.read_text(encoding="utf-8")
+assert "getWhatsAppAuthHeaders" in wa_check and "Authorization" in wa_check
+assert "routePath === '/api/whatsapp/messages'" in api_check
+print(f"Applied Firebase-authenticated, UID-scoped live API protection; converted {count} live requests; secured WhatsApp message reads; disabled direct anon-key live-channel access.")
